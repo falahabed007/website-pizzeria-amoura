@@ -104,9 +104,19 @@ app.use(express.static(path.join(__dirname), {
 }));
 
 // ─── MongoDB ─────────────────────────────────────────────────────
-mongoose.connect(process.env.MONGODB_URI)
-  .then(() => console.log('✅ MongoDB verbunden'))
-  .catch(err => console.error('❌ MongoDB:', err));
+// try/catch um den Aufruf, nicht nur .catch() dahinter: Bei einer fehlerhaften
+// Zeichenkette wirft mongoose.connect SYNCHRON, und dann greift das .catch()
+// daneben nicht - der Prozess stirbt beim Start und der Hoster meldet nur 502,
+// ohne dass irgendwo steht, woran es lag. Haeufigste Ursache ist ein Passwort
+// mit @ oder / darin, das nicht URL-kodiert wurde.
+try {
+  mongoose.connect(process.env.MONGODB_URI)
+    .then(() => console.log('✅ MongoDB verbunden'))
+    .catch(err => console.error('❌ MongoDB:', err));
+} catch (err) {
+  console.error('❌ MONGODB_URI ist unbrauchbar:', err.message);
+  console.error('   Sonderzeichen im Passwort URL-kodieren: @ wird %40, / wird %2F, : wird %3A.');
+}
 
 // ═══════════════════════════════════════════════════════════════
 // SCHEMAS
@@ -367,27 +377,49 @@ app.post('/api/account/redeem-stamp', customerAuth, async (req, res) => {
 // PUBLIC ROUTES
 // ═══════════════════════════════════════════════════════════════
 
-app.get('/api/health', (req, res) => res.json({
-  status: 'ok', restaurant: 'Pizzeria Amoura', time: new Date(), build: 'august-aktion-margherita-2026-08-01'
-}));
+// Lebenszeichen fuer den Lastverteiler: antwortet immer mit 200, solange der
+// Prozess laeuft. Getrennt von /api/health, und zwar aus einem konkreten
+// Grund: /api/health meldet bei fehlender Datenbank korrekt 503. Zeigt Renders
+// healthCheckPath darauf, gilt der Dienst dauerhaft als krank, Render leitet
+// keinen Verkehr hin und antwortet mit 502 - man kommt also nicht einmal mehr
+// an die Meldung heran, die sagt, was fehlt. Henne und Ei.
+app.get('/api/live', (req, res) => res.json({ alive: true, time: new Date() }));
 
-app.get('/api/config', (req, res) => res.json({
-  whatsapp: process.env.WHATSAPP_NUMBER || '',
-  serviceFee: 0.99,
-  deliveryCities: {
-    'Beckum':  { min: 20.00, fee: 2.50 },
-    'Roland':  { min: 20.00, fee: 3.00 },
-    'Vellern': { min: 20.00, fee: 3.00 },
+// Was die Zustandsmeldung ueber die Datenbank verraten darf: ob eine URI
+// gesetzt ist, ob ein Datenbankname darin steht, und in welchem Zustand die
+// Verbindung ist. NICHT Benutzer, Passwort oder Clusteradresse - der Endpunkt
+// ist oeffentlich.
+function datenbankBefund() {
+  const zustand = ['getrennt', 'verbunden', 'verbindet', 'trennt'][mongoose.connection.readyState] || 'unbekannt';
+  const uri = process.env.MONGODB_URI;
+  if (!uri) return { db: 'disconnected', grund: 'MONGODB_URI ist nicht gesetzt', zustand };
+  const nachSchema = uri.replace(/^mongodb(\+srv)?:\/\//, '');
+  const vorPfad = nachSchema.split('/')[0];
+  if ((vorPfad.match(/@/g) || []).length > 1) {
+    return { db: 'disconnected', zustand,
+      grund: 'Mehrere @ vor der Clusteradresse - Sonderzeichen im Passwort URL-kodieren: @ wird %40' };
   }
-}));
+  let name = null;
+  try { name = new URL(uri.replace(/^mongodb\+srv:/, 'https:')).pathname.replace(/^\//, '') || null; }
+  catch { return { db: 'disconnected', grund: 'MONGODB_URI laesst sich nicht lesen', zustand }; }
+  if (mongoose.connection.readyState === 1) return { db: 'connected', datenbank: name, zustand };
+  return { db: 'disconnected', datenbank: name, zustand,
+    grund: !name
+      ? 'Kein Datenbankname in der URI - er gehoert hinter den letzten Schraegstrich'
+      : 'URI steht, Verbindung kommt nicht zustande - meist sind die Outbound-Adressen des Hosters nicht in Atlas freigegeben' };
+}
 
-// ── Restaurant Status (öffentlich) ───────────────────────────────
-app.get('/api/status', async (req, res) => {
-  try {
-    const s = await Settings.findById('restaurant');
-    const mode = s ? (s.mode || (s.isOpen ? 'online' : 'geschlossen')) : 'online';
-    res.json({ mode, isOpen: mode === 'online' });
-  } catch(e) { res.json({ mode: 'online', isOpen: true }); }
+app.get('/api/health', (req, res) => {
+  const befund = datenbankBefund();
+  const dbUp = befund.db === 'connected';
+  res.status(dbUp ? 200 : 503).json({
+    status: dbUp ? 'ok' : 'degraded',
+    ...befund,
+    restaurant: 'Pizzeria Amoura', time: new Date(),
+    // Render setzt RENDER_GIT_COMMIT selbst. Ohne diese Angabe laesst sich
+    // von aussen nicht feststellen, welcher Stand gerade laeuft.
+    commit: (process.env.RENDER_GIT_COMMIT || 'unbekannt').slice(0, 7)
+  });
 });
 
 // ── Restaurant Status (Admin) ─────────────────────────────────────
