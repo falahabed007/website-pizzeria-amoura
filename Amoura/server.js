@@ -525,7 +525,7 @@ app.post('/api/coupon-raffle', async (req, res) => {
       subject: '🎉 Deine Teilnahme an der Roll N Cone Verlosung – Pizzeria Amoura',
       html:    customerHtml
     });
-    console.log(`🎟️ Verlosungs-Mail → ${email}`);
+    console.log(`🎟️ Verlosungs-Mail versendet (Gutschein-Formular)`);
     res.json({ ok: true });
   } catch(e) {
     console.error('Coupon-Mail Fehler:', e);
@@ -1369,7 +1369,7 @@ async function sendCouponRaffleEmail(order) {
       subject: '🎉 Du nimmst an der Roll N Cone Verlosung teil! – Pizzeria Amoura',
       html
     });
-    console.log(`🎟️ Verlosungs-Mail → ${email} (Bestellung #${order.orderNum})`);
+    console.log(`🎟️ Verlosungs-Mail → Bestellung #${order.orderNum}`);
   } catch(e) { console.error('Coupon-Mail Fehler:', e); }
 }
 
@@ -1420,7 +1420,7 @@ async function sendConfirmationEmail(order, mins) {
         <div style="background:#f7f3ee;padding:14px;text-align:center;font-size:11px;color:#999">Pizzeria Amoura · Oststraße 48 · 59269 Beckum · Tel: 02521 / 829 06 00</div>
       </div>`
     });
-    console.log(`📧 Bestätigung → ${order.customer.email}`);
+    console.log(`📧 Bestätigung → Bestellung #${order.orderNum}`);
   } catch(e) { console.error('Mail Fehler:', e); }
 }
 
