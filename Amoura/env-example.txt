@@ -8,12 +8,23 @@ STRIPE_DIREKT_KONTO=acct_...              # eigenes Stripe-Konto des Restaurants
 STRIPE_DIREKT_AB=2026-12-01               # optional: erst ab diesem Tag 00:00 (Europe/Berlin) direkt, leer = sobald Stripe das Konto freigibt
 STRIPE_CONNECT_WEBHOOK_SECRET=whsec_...   # Signaturgeheimnis des Connect-Webhook-Endpunkts (Ereignisse verbundener Konten), gleiche URL /api/stripe-webhook
 STRIPE_ONBOARDING_TOKEN=...               # langes Zufallsgeheimnis fuer den Einrichtungslink /api/stripe/einrichten?t=...
-# PayPal (REST API v2)
-PAYPAL_CLIENT_ID=AxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxL
-PAYPAL_CLIENT_SECRET=ExxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA
-PAYPAL_WEBHOOK_ID=xxxxxxxxxxxxxxxxxxxx   # Webhook-ID aus PayPal Developer Dashboard
-PAYPAL_MODE=live                          # 'sandbox' zum Testen, 'live' für Produktion
-PAYPAL_MERCHANT_ID=xxxxxxxxxxxx          # PayPal Merchant ID des Restaurants (Commerce Platform, optional)
+# PayPal: direkt auf das eigene PayPal-Geschaeftskonto des Ladens (REST-App, Live).
+# Pflicht sind nur ZWEI Werte aus der Live-App des Ladens: Client-ID und Secret.
+# Scharf geschaltet wird bewusst mit PAYPAL_ENV=live - ohne diesen Schalter bleibt
+# PayPal aus und es geht keine einzige Anfrage an PayPal, auch wenn die Schluessel
+# schon eingetragen sind. Sandbox-Daten schalten PayPal nie ein.
+# Den Webhook (https://api.pizzeria-amoura.de/api/paypal-webhook, Ereignisse
+# CHECKOUT.ORDER.APPROVED und PAYMENT.CAPTURE.COMPLETED) legt der Server selbst in der
+# PayPal-App an bzw. findet ihn dort und merkt sich die ID in der Datenbank. PayPal
+# erscheint auf der Seite erst, wenn die Anmeldung gelingt UND der Webhook steht.
+# Zustand pruefen: GET /api/admin/paypal (Admin-Anmeldung), mit ?erneut=1 sofort neu versuchen.
+# (PAYPAL_MODE und PAYPAL_MERCHANT_ID liest der Code nicht.)
+PAYPAL_CLIENT_ID=
+PAYPAL_CLIENT_SECRET=
+PAYPAL_ENV=                                # erst zum Scharfschalten: live
+# Optional, nur in Ausnahmefaellen:
+# PAYPAL_WEBHOOK_ID=                       # Webhook von Hand angelegt: dessen ID, hat Vorrang (dann verwaltet der Server nichts)
+# PUBLIC_API_URL=https://api.pizzeria-amoura.de   # oeffentliche Adresse dieses Backends, Vorgabe im Code (wie BACKEND_URL in index.html); nur https
 RESEND_API_KEY=re_...
 EMAIL_FROM=bestellungen@pizzeria-amoura.de
 RESTAURANT_EMAIL=info@pizzeria-amoura.de

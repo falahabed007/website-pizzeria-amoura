@@ -2241,6 +2241,8 @@ function toggleMobileMenu() {
         <div style="font-weight:bold; font-size:14px; margin-bottom:5px;">Zahlungsmethode:</div>
         <select id="c-zahlung" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; background: #fff; cursor:pointer;" onchange="togglePaymentLogos()">
             <option value="stripe">Online bezahlen (Stripe)</option>
+            <!-- PayPal steht hier bewusst nicht fest drin: paypalEintragSetzen() fügt den
+                 Eintrag nur ein, wenn der Server in /api/config paypal: true meldet. -->
             <option value="bar">Barzahlung bei Übergabe</option>
         </select>
 
@@ -2312,6 +2314,44 @@ function toggleMobileMenu() {
 function togglePaymentLogos() {
   // Logo-Leiste (Karten + PayPal) ist immer sichtbar – kein Umschalten nötig.
 }
+
+// ── PayPal (direkt auf das PayPal-Konto des Ladens) ───────────────
+// Der Eintrag steht nur in der Auswahl, wenn /api/config paypal: true meldet. Sonst gibt
+// es ihn gar nicht, auch nicht ausgegraut - die Auswahl ist dann genau wie bisher
+// (Stripe, Barzahlung). Vorauswahl bleibt Stripe.
+window.PAYPAL_AKTIV = false;
+
+function paypalEintragSetzen(sel) {
+  var pp = sel.querySelector('option[value="paypal"]');
+  if (window.PAYPAL_AKTIV && !pp) {
+    pp = document.createElement('option');
+    pp.value = 'paypal';
+    pp.textContent = 'Online bezahlen (PayPal)';
+    sel.insertBefore(pp, sel.querySelector('option[value="bar"]'));
+  } else if (!window.PAYPAL_AKTIV && pp) {
+    var warGewaehlt = sel.value === 'paypal';
+    pp.remove();
+    if (warGewaehlt) sel.value = 'stripe';
+  }
+}
+
+function applyZahlungsarten() {
+  var sel = document.getElementById('c-zahlung');
+  if (!sel) return;
+  paypalEintragSetzen(sel);
+  togglePaymentLogos();
+}
+document.addEventListener('DOMContentLoaded', function() {
+  applyZahlungsarten();
+  if (typeof BACKEND_URL === 'undefined' || !BACKEND_URL) return;
+  fetch(BACKEND_URL + '/api/config')
+    .then(function(r) { return r.json(); })
+    .then(function(c) {
+      window.PAYPAL_AKTIV = !!c && c.paypal === true;   // fehlt das Feld (alter Server): kein PayPal
+      applyZahlungsarten();
+    })
+    .catch(function() { /* Server nicht erreichbar: kein PayPal, Seite wie bisher */ });
+});
 
 function updateBestellBtn() {
   var agb  = document.getElementById('cb-agb');
@@ -2607,6 +2647,12 @@ async function processOrder() {
             if (data.url) {
                 window.location.href = data.url;
             } else {
+                // Der Server meldet, dass PayPal gerade nicht geht: Eintrag heraus,
+                // statt den Gast erneut scheitern zu lassen.
+                if (data.paypal === false) {
+                    window.PAYPAL_AKTIV = false;
+                    applyZahlungsarten();
+                }
                 alert('Fehler beim Erstellen der Zahlung: ' + (data.error || data.message || 'Unbekannter Fehler'));
                 if (btn) { btn.disabled = false; btn.textContent = 'Kostenpflichtig bestellen'; }
             }
@@ -2880,14 +2926,24 @@ window.addEventListener('load', async () => {
 
         // PayPal-Zahlung serverseitig einziehen/bestätigen
         if (isPaypal && paypalToken) {
+            let antwort = null;
             try {
-                await fetch(`${BACKEND_URL}/api/paypal-capture`, {
+                const r = await fetch(`${BACKEND_URL}/api/paypal-capture`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ paypalOrderId: paypalToken })
                 });
+                antwort = await r.json().catch(() => null);
             } catch(e) {
                 console.warn('paypal-capture fehlgeschlagen:', e.message);
+            }
+            // Abgelehnt oder abgelaufen: nichts abgebucht, keine Bestellung - Hinweis
+            // statt Wartebildschirm. Sonst wie bei Stripe: der Status wird abgefragt.
+            if (antwort && antwort.ok === false && (antwort.abgelehnt || antwort.abgelaufen)) {
+                document.getElementById('dankeModal').style.display = 'none';
+                resetOrderButton();
+                showStripeCancelBanner(antwort.message || 'Die PayPal-Zahlung wurde nicht abgeschlossen, es wurde nichts abgebucht.', 12000);
+                return;
             }
         }
         // Erst nach verify/capture warten -- sonst zeigt der erste Tick
@@ -2901,7 +2957,8 @@ window.addEventListener('load', async () => {
     if (params.get('payment') === 'cancelled') {
         window.history.replaceState({}, document.title, window.location.pathname);
         resetOrderButton();
-        showStripeCancelBanner();
+        if (params.get('paypal') === '1') showStripeCancelBanner('PayPal-Zahlung abgebrochen – es wurde nichts abgebucht. Du kannst erneut bestellen oder eine andere Zahlungsart wählen.', 10000);
+        else showStripeCancelBanner();
         return;
     }
 
@@ -2925,7 +2982,8 @@ function resetOrderButton() {
     }
 }
 
-function showStripeCancelBanner() {
+// text/dauer: eigener Hinweis (PayPal); ohne Angabe wie bisher bei Stripe
+function showStripeCancelBanner(text, dauer) {
     const banner = document.createElement('div');
     banner.id = 'stripe-cancel-banner';
     banner.style.cssText = [
@@ -2935,10 +2993,15 @@ function showStripeCancelBanner() {
         'box-shadow:0 4px 16px rgba(0,0,0,0.12)', 'z-index:99999',
         'max-width:90vw', 'text-align:center', 'cursor:pointer'
     ].join(';');
-    banner.innerHTML = 'Zahlung abgebrochen – du kannst deine Bestellung anpassen oder eine andere Zahlungsart wählen. <strong>✕</strong>';
+    if (text) {
+        banner.textContent = text + ' ';
+        const x = document.createElement('strong'); x.textContent = '✕'; banner.appendChild(x);
+    } else {
+        banner.innerHTML = 'Zahlung abgebrochen – du kannst deine Bestellung anpassen oder eine andere Zahlungsart wählen. <strong>✕</strong>';
+    }
     banner.onclick = () => banner.remove();
     document.body.appendChild(banner);
-    setTimeout(() => { if (banner.parentNode) banner.remove(); }, 7000);
+    setTimeout(() => { if (banner.parentNode) banner.remove(); }, dauer || 7000);
 }
 </script>
 
