@@ -11,6 +11,7 @@ const crypto     = require('crypto');
 const { webBestellungAusRequest } = require('./bestellung');
 const { kasseAnmerkung } = require('./kasse');
 const autoAnnahme = require('./auto-annahme');
+const Abrechnung  = require('./abrechnung');
 require('dotenv').config();
 
 const app  = express();
@@ -1903,6 +1904,9 @@ const PDF_FT = 790; // Unterkante fuer Tabellenzeilen. Der Textbereich endet bei
 const PDF_SV = 0.99;
 const PDF_BASE = 150; // monatliche Grundgebühr (Fixmodell: 150 € + Servicegebühr/Bestellung)
 const PDF_DOMAIN = 20; // monatliche Domain-Kosten, separat ueber Lexware (Abed, 01.11.2026)
+// Einzugsweg der FlueVate-Gebuehren, nur fuer den Wortlaut in Berichten und Mails (Betraege bleiben gleich).
+// Amoura hat ein aktives SEPA-Mandat: "per Rechnung und SEPA-Lastschrift".
+const GEBUEHREN_PER_SEPA = true;
 const pdfFmt = n => n.toFixed(2).replace('.', ',') + ' €';
 
 function pdfColorBox(doc, title, sub, color = '#8b1d1d', h = 70) {
@@ -2043,19 +2047,21 @@ function pdfStornoliste(doc, alle) {
   doc.y = sy + 20 + 10;
 }
 
-// Abrechnung in Wochen- und Monatsbericht (Abed, 01.11.2026): Umsatz, dann alle Gebuehren des Zeitraums fuer alle
-// Bestellungen, egal ob bar oder online bezahlt. FlueVate zieht sie vom Online-Geld bei Stripe ab; der Rest wird an
-// den Laden ueberwiesen, reicht das Online-Geld nicht, bleibt ein offener Betrag. Grundgebuehr und Domain fallen
-// monatlich an und stehen nur im Monatsbericht. Die Stripe-Gebuehr ist dieselbe Pauschale, die der Checkout je
-// Online-Zahlung einbehaelt (1,5 % + 0,25 €; am 01.11. fuer Dream Oktober in Stripe nachgeprueft, centgenau).
-// Die Rechnung selbst steht in stripe-direkt.js (mit Tests): fuer alle Bestellungen ausser
-// Direct Charges unveraendert, Direct-Bestellungen getrennt in a.nDirekt, a.umsatzDirekt,
-// a.stripeGebDirekt (nur echte, gespeicherte Werte), a.nStripeGebUnbekannt und a.svcDirekt.
+// Abrechnung in Wochen- und Monatsbericht. Die Rechnung und die Mailtexte stehen in abrechnung.js (mit Tests),
+// hier nur die Festwerte dieses Ladens und das PDF. Seit 01.12.2026 berichtigt: Im alten Weg (Destination Charge,
+// bis 30.11.2026) behaelt Stripe je Online-Zahlung nur Servicegebuehr + Stripe-Pauschale (1,5 % + 0,25 €) ein und
+// zahlt den Rest aus; bei Direktzahlung (ab 01.12.2026, stripe-direkt.js) liegt das Geld auf dem eigenen
+// Stripe-Konto, Stripe zieht dort seine echte Gebuehr ab. Grundgebuehr, Domain und alle Servicegebuehren, die
+// Stripe nicht einbehalten hat (bar, EC-Karte, PayPal-Altbestellungen, Direktzahlung), gehen per Rechnung und
+// SEPA-Lastschrift. Grundgebuehr und Domain fallen monatlich an und stehen nur im Monatsbericht.
 function berichtAbrechnung(orders, mitFixkosten) {
-  return stripeDirekt.berichtAbrechnung(orders, mitFixkosten, { sv: PDF_SV, grund: PDF_BASE, domain: PDF_DOMAIN });
+  return Abrechnung.berichtAbrechnung(orders, {
+    sv: PDF_SV,
+    grund: mitFixkosten ? PDF_BASE : 0,
+    domain: mitFixkosten ? PDF_DOMAIN : 0,
+    perSepa: GEBUEHREN_PER_SEPA,
+  });
 }
-// "41 × 0,99 €", solange jede Bestellung die Standardgebuehr traegt, sonst nur die Anzahl
-const svcText = (n, betrag) => Math.abs(betrag - n * PDF_SV) < 0.005 ? `${n} × ${pdfFmt(PDF_SV)}` : `${n} Bestellungen`;
 
 function pdfAbrechnung(doc, a) {
   let zebra = false;
@@ -2072,90 +2078,68 @@ function pdfAbrechnung(doc, a) {
   doc.font('Helvetica-Bold').fontSize(10).fillColor('#1a1a2e').text('ABRECHNUNG', PDF_M, doc.y);
   block('UMSATZ');
   zeile(`Bar / EC-Karte  (${a.nLaden} Bestellungen)`, pdfFmt(a.umsatzLaden));
-  if (a.nOnline) zeile(`Online über Stripe  (${a.nOnline} Bestellungen)`, pdfFmt(a.umsatzOnline));
-  if (a.nDirekt) zeile(`Online auf Ihrem Stripe-Konto  (${a.nDirekt} Bestellungen)`, pdfFmt(a.umsatzDirekt));
+  if (a.nAlt) zeile(`Online über Stripe  (${a.nAlt} Bestellungen)`, pdfFmt(a.umsatzAlt));
+  if (a.nDirekt) zeile(`Online-Zahlung (Ihr Stripe-Konto)  (${a.nDirekt} Bestellungen)`, pdfFmt(a.umsatzDirekt));
   zeile('Gesamtumsatz', pdfFmt(a.brutto), true);
-  block('GEBÜHREN FLUEVATE');
-  if (a.grund)  zeile('Grundgebühr (monatlich)', pdfFmt(a.grund));
-  if (a.domain) zeile('Domain (monatlich)', pdfFmt(a.domain));
-  zeile(`Servicegebühr  (${svcText(a.n, a.svc)})`, pdfFmt(a.svc));
-  zeile('Gebühren FlueVate gesamt', pdfFmt(a.fluevate), true);
-  block('AUSZAHLUNG ÜBER STRIPE');
-  zeile(`Online-Umsatz  (${a.nOnline} Bestellungen)`, pdfFmt(a.umsatzOnline));
-  if (a.nOnline) zeile('Stripe-Gebühr  (1,5 % + 0,25 € je Zahlung)', minus(a.stripeGeb));
-  zeile('Gebühren FlueVate', minus(a.fluevate));
-  zeile('Überweisung an Sie', pdfFmt(a.ueberweisung), true);
-  if (a.offen) zeile('Offener Betrag  (wird eingezogen oder ist an FlueVate zu überweisen)', pdfFmt(a.offen), true);
+  if (a.nAlt) {
+    if (doc.y > PDF_FT - 130) { doc.addPage(); doc.y = PDF_M; }
+    block('ONLINE-ZAHLUNG ÜBER STRIPE');
+    zeile(`Online-Umsatz  (${a.nAlt} Bestellungen)`, pdfFmt(a.umsatzAlt));
+    zeile(`Bereits von Stripe einbehalten: Servicegebühr  (${Abrechnung.svcText(a.nAlt, a.svcAlt, PDF_SV)})`, minus(a.svcAlt));
+    zeile('Bereits von Stripe einbehalten: Stripe-Gebühr  (1,5 % + 0,25 € je Zahlung)', minus(a.stripeGebAlt));
+    zeile('Von Stripe an Sie ausgezahlt', pdfFmt(a.auszahlungStripe), true);
+  }
   if (a.nDirekt) {
-    // Direct Charges: das Geld liegt schon beim Laden, FlueVate behaelt nichts ein
-    if (doc.y > PDF_FT - 190) { doc.addPage(); doc.y = PDF_M; }
+    // Direktzahlung: das Geld liegt schon beim Laden, FlueVate behaelt nichts ein
+    if (doc.y > PDF_FT - 140) { doc.addPage(); doc.y = PDF_M; }
     block('IHR EIGENES STRIPE-KONTO');
     zeile(`Online-Umsatz  (${a.nDirekt} Bestellungen)`, pdfFmt(a.umsatzDirekt));
-    zeile(stripeGebDirektText(a), a.nStripeGebUnbekannt === a.nDirekt ? 'noch nicht bekannt' : minus(a.stripeGebDirekt));
+    zeile(Abrechnung.stripeDirektGebText(a), a.nStripeGebUnbekannt === a.nDirekt ? 'noch nicht bekannt' : minus(a.stripeGebDirekt));
     zeile('Verbleibt auf Ihrem Stripe-Konto', pdfFmt(a.verbleibtDirekt), true);
-    zeile(`Servicegebühr FlueVate  (${svcText(a.nDirekt, a.svcDirekt)})`, pdfFmt(a.svcDirekt), true);
     doc.font('Helvetica').fontSize(7.5).fillColor('#666').text(direktHinweis(a), PDF_M+8, doc.y + 4, { width: PDF_W-16 });
     doc.y += 2;
   }
+  if (doc.y > PDF_FT - 130) { doc.addPage(); doc.y = PDF_M; }
+  const ez = Abrechnung.einzug(a);
+  block(ez.block);
+  if (a.grund)  zeile('Grundgebühr (monatlich)', pdfFmt(a.grund));
+  if (a.domain) zeile('Domain (monatlich)', pdfFmt(a.domain));
+  zeile(Abrechnung.svcRechnungText(a), pdfFmt(a.svcRechnung));
+  zeile(ez.summe, pdfFmt(a.perRechnung), true);
   block('BAR / EC-KARTE – LIEGT IN IHRER KASSE');
   zeile(`${a.nLaden} Bestellungen`, pdfFmt(a.umsatzLaden), true);
   doc.y += 8;
+  if (doc.y > PDF_FT - 50) { doc.addPage(); doc.y = PDF_M; }
   const ay = doc.y;
   doc.rect(PDF_M, ay, PDF_W, 28).fill('#e8f5e9');
   doc.font('Helvetica-Bold').fontSize(12).fillColor('#2e7d32').text('Ihnen bleiben nach allen Gebühren', PDF_M+10, ay+8, { width: PDF_W*0.65 });
   doc.font('Helvetica-Bold').fontSize(13).fillColor('#2e7d32').text(pdfFmt(a.bleibt), PDF_M+2, ay+8, { width: PDF_W-4, align: 'right' });
   doc.y = ay + 28 + 3;
   doc.font('Helvetica').fontSize(7.5).fillColor('#888')
-    .text((a.offen ? `Kasse ${pdfFmt(a.umsatzLaden)} – offener Betrag ${pdfFmt(a.offen)}` : `Überweisung ${pdfFmt(a.ueberweisung)} + Kasse ${pdfFmt(a.umsatzLaden)}`)
-      + (a.nDirekt ? ` + Stripe-Konto ${pdfFmt(a.verbleibtDirekt)} – Servicegebühr per Lastschrift ${pdfFmt(a.svcDirekt)}` : ''), PDF_M+10, doc.y, { width: PDF_W-20 });
+    .text(Abrechnung.bleibtErklaerung(a), PDF_M+10, doc.y, { width: PDF_W-20 });
   doc.y += 14;
 }
 
-// Texte fuer Direct-Bestellungen (nur wenn a.nDirekt > 0), gleich in PDF und Mail
-function stripeGebDirektText(a) {
-  const bekannt = a.nDirekt - a.nStripeGebUnbekannt;
-  return a.nStripeGebUnbekannt && bekannt
-    ? `Stripe-Gebühren  (bekannt für ${bekannt} von ${a.nDirekt} Zahlungen)`
-    : 'Stripe-Gebühren  (zieht Stripe dort selbst ab)';
-}
+// Hinweis zu Direktzahlungen (nur wenn a.nDirekt > 0), gleich in PDF und Mail
 function direktHinweis(a) {
   const k = a.nStripeGebUnbekannt;
   return 'Diese Zahlungen gehen vollständig auf Ihr eigenes Stripe-Konto. Stripe zieht seine Gebühren dort selbst ab. '
-    + 'FlueVate behält davon nichts ein. Die Servicegebühr für diese Bestellungen wird per Rechnung und SEPA-Lastschrift eingezogen.'
+    + 'FlueVate behält davon nichts ein. Die Servicegebühr für diese Bestellungen steht bei den Gebühren FlueVate '
+    + (a.perSepa ? '(per Rechnung und SEPA-Lastschrift).' : '(per Rechnung).')
     + (k ? ` Bei ${k === 1 ? 'einer Zahlung' : k + ' Zahlungen'} ist die Stripe-Gebühr noch nicht bekannt. Sie fehlt in den Summen.` : '');
 }
 
 // Dieselben Zahlen fuer die Mail an Inhaber (Tabellenzeilen) und an Abed (Fliesstext)
 function abrechnungMailZeilen(a) {
-  const eur = n => n.toFixed(2).replace('.', ',') + ' €';
-  const td = 'style="padding:8px"', tdr = 'style="padding:8px;text-align:right"';
-  const teile = [a.grund && 'Grundgebühr', a.domain && 'Domain', `Servicegebühr ${a.n} Bestellungen`].filter(Boolean).join(', ');
-  return `<tr><td ${td}>Gesamtumsatz (Brutto)</td><td ${tdr}>${eur(a.brutto)}</td></tr>`
-    + `<tr style="background:#f5f5f5"><td ${td}>Gebühren FlueVate (${teile})</td><td ${tdr}>${eur(a.fluevate)}</td></tr>`
-    + (a.nOnline ? `<tr><td ${td}>Stripe-Gebühr (${a.nOnline} Online-Zahlungen)</td><td ${tdr}>${eur(a.stripeGeb)}</td></tr>` : '')
-    + `<tr style="background:#f5f5f5"><td ${td}><b>Überweisung an Sie über Stripe</b> (Online-Umsatz abzüglich Gebühren)</td><td ${tdr}><b>${eur(a.ueberweisung)}</b></td></tr>`
-    + (a.offen ? `<tr><td ${td}><b>Offener Betrag</b> (wird eingezogen oder ist an FlueVate zu überweisen)</td><td ${tdr}><b>${eur(a.offen)}</b></td></tr>` : '')
-    + (a.nDirekt
-      ? `<tr><td ${td}><b>Online-Umsatz auf Ihrem eigenen Stripe-Konto</b> (${a.nDirekt} Bestellungen)</td><td ${tdr}><b>${eur(a.umsatzDirekt)}</b></td></tr>`
-      + `<tr style="background:#f5f5f5"><td ${td}>${stripeGebDirektText(a).replace('  (', ' (')}</td><td ${tdr}>${a.nStripeGebUnbekannt === a.nDirekt ? 'noch nicht bekannt' : eur(a.stripeGebDirekt)}</td></tr>`
-      + `<tr><td ${td}>Servicegebühr FlueVate für diese Bestellungen</td><td ${tdr}>${eur(a.svcDirekt)}</td></tr>`
-      + `<tr><td colspan="2" style="padding:0 8px 8px;font-size:12px;color:#666">${direktHinweis(a)}</td></tr>`
-      : '')
-    + `<tr><td ${td}>Bar / EC-Karte in Ihrer Kasse</td><td ${tdr}>${eur(a.umsatzLaden)}</td></tr>`
-    + `<tr style="background:#e8f5e9"><td style="padding:10px;font-weight:bold;color:#2e7d32;font-size:15px">Ihnen bleiben nach allen Gebühren</td><td style="padding:10px;text-align:right;font-weight:bold;color:#2e7d32;font-size:15px">${eur(a.bleibt)}</td></tr>`;
+  const zeilen = Abrechnung.abrechnungMailZeilen(a);
+  if (!a.nDirekt) return zeilen;
+  // Hinweis zu Direktzahlungen direkt unter der Zeile "Verbleibt auf Ihrem Stripe-Konto"
+  const i = zeilen.indexOf('</tr>', zeilen.indexOf('Verbleibt auf Ihrem Stripe-Konto')) + '</tr>'.length;
+  return zeilen.slice(0, i)
+    + `<tr><td colspan="2" style="padding:0 8px 8px;font-size:12px;color:#666">${direktHinweis(a)}</td></tr>`
+    + zeilen.slice(i);
 }
-function abrechnungOwnerText(a) {
-  const eur = n => n.toFixed(2).replace('.', ',') + ' €';
-  const teile = [a.grund && `Grundgebühr ${eur(a.grund)}`, a.domain && `Domain ${eur(a.domain)}`,
-    `Servicegebühr ${eur(a.svc)} (${a.n} Bestellungen)`].filter(Boolean).join(', ');
-  return `<b>Gebühren FlueVate:</b> ${eur(a.fluevate)} (${teile})`
-    + (a.nOnline ? `<br><b>Stripe-Gebühr:</b> ${eur(a.stripeGeb)} (${a.nOnline} Online-Zahlungen)` : '')
-    + `<br><b>Überweisung an den Laden:</b> ${eur(a.ueberweisung)}`
-    + (a.offen ? `<br><b>Offener Betrag (einziehen):</b> ${eur(a.offen)}` : '')
-    + (a.nDirekt ? `<br><b>Eigenes Stripe-Konto des Ladens:</b> ${eur(a.umsatzDirekt)} (${a.nDirekt} Zahlungen), `
-      + `Stripe-Gebühren ${eur(a.stripeGebDirekt)}${a.nStripeGebUnbekannt ? `, bei ${a.nStripeGebUnbekannt} noch unbekannt` : ''}`
-      + `<br><b>Servicegebühr per SEPA einziehen:</b> ${eur(a.svcDirekt)} (${a.nDirekt} Bestellungen)` : '');
-}
+const abrechnungOwnerText = a => Abrechnung.abrechnungOwnerText(a);
 
 function pdfBarRechnung(doc, barOrders, barStats, zeitraum, mitDirekt = false) {
   if (!barOrders.length) return;

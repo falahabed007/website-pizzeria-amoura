@@ -155,59 +155,10 @@ function gebuehrCentAusPaymentIntent(pi) {
 
 // ─── Abrechnung ──────────────────────────────────────────────────
 
+// Die Rechnung fuer Wochen- und Monatsbericht steht seit 01.12.2026 in abrechnung.js
+// (Tests: test/abrechnung.test.js). Hier bleibt nur die Unterscheidung, die auch die
+// Bestellliste im Bericht braucht.
 const istDirektBestellung = o => !!o && o.payment === 'stripe' && !!o.stripeAccount;
-
-// Die Pauschale, die der alte Checkout je Online-Zahlung einbehaelt (1,5 % + 0,25 €).
-const stripePauschale = o => Math.round(((o.total || 0) * 0.015 + 0.25) * 100) / 100;
-
-// Abrechnung fuer Wochen- und Monatsbericht. Der erste Teil ist die bisherige
-// Rechnung unveraendert, angewandt auf alle Bestellungen ausser den Direct-
-// Bestellungen. Ohne Direct-Bestellungen ist das Ergebnis also centgenau das alte.
-//
-// Direct-Bestellungen kommen getrennt dazu: Ihr Umsatz landet vollstaendig auf dem
-// eigenen Stripe-Konto des Ladens, Stripe zieht dort seine echte Gebuehr ab (nur
-// gespeicherte Werte, nichts geschaetzt), und die FlueVate-Servicegebuehr wird per
-// Rechnung und SEPA-Lastschrift eingezogen, nicht von der Auszahlung abgezogen.
-//
-// fix: { sv, grund, domain } - Standard-Servicegebuehr, Grundgebuehr, Domain.
-function berichtAbrechnung(orders, mitFixkosten, fix) {
-  const { sv, grund, domain } = fix;
-  const alle   = orders;
-  const direkt = alle.filter(istDirektBestellung);
-  orders       = direkt.length ? alle.filter(o => !istDirektBestellung(o)) : alle;
-
-  // ── unveraendert seit 01.11.2026 ──
-  const summe  = (liste, f) => Math.round(liste.reduce((s, o) => s + f(o), 0) * 100) / 100;
-  const online = orders.filter(o => o.payment === 'stripe');
-  const laden  = orders.filter(o => o.payment !== 'stripe');
-  const a = {
-    n: orders.length, nOnline: online.length, nLaden: laden.length,
-    umsatzOnline: summe(online, o => o.total || 0), umsatzLaden: summe(laden, o => o.total || 0),
-    svc: summe(orders, o => o.serviceFee || sv), stripeGeb: summe(online, stripePauschale),
-    grund: mitFixkosten ? grund : 0, domain: mitFixkosten ? domain : 0,
-  };
-  a.brutto    = a.umsatzOnline + a.umsatzLaden;
-  a.fluevate  = a.grund + a.domain + a.svc;
-  a.gebuehren = a.fluevate + a.stripeGeb;
-  a.bleibt    = a.brutto - a.gebuehren;
-  const rest  = Math.round((a.umsatzOnline - a.stripeGeb - a.fluevate) * 100) / 100;
-  a.ueberweisung = Math.max(0, rest);
-  a.offen        = Math.max(0, -rest);
-  // ── Ende alte Rechnung ──
-
-  a.nDirekt = direkt.length;
-  if (!direkt.length) return a;
-
-  const bekannt = direkt.filter(o => Number.isInteger(o.stripeGebuehrCent) && o.stripeGebuehrCent >= 0);
-  a.umsatzDirekt         = summe(direkt, o => o.total || 0);
-  a.svcDirekt            = summe(direkt, o => o.serviceFee || sv);
-  a.stripeGebDirekt      = Math.round(bekannt.reduce((s, o) => s + o.stripeGebuehrCent, 0)) / 100;
-  a.nStripeGebUnbekannt  = direkt.length - bekannt.length;
-  a.verbleibtDirekt      = Math.round((a.umsatzDirekt - a.stripeGebDirekt) * 100) / 100;
-  a.brutto   += a.umsatzDirekt;
-  a.bleibt   += a.umsatzDirekt - a.stripeGebDirekt - a.svcDirekt;
-  return a;
-}
 
 // ─── Hilfen ──────────────────────────────────────────────────────
 
@@ -223,5 +174,5 @@ function gleichSicher(a, b) {
 module.exports = {
   stichtagAusText, stichtagErreicht, erstelleKontoPruefer, direktKontoWaehlen,
   webhookEreignisPruefen, ereignisFuerUns, gebuehrCentAusPaymentIntent,
-  istDirektBestellung, stripePauschale, berichtAbrechnung, gleichSicher,
+  istDirektBestellung, gleichSicher,
 };

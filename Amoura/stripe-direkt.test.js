@@ -3,8 +3,6 @@ const test   = require('node:test');
 const assert = require('node:assert/strict');
 const sd     = require('./stripe-direkt');
 
-const FIX = { sv: 0.99, grund: 150, domain: 20 };
-
 // ─── Stichtag ────────────────────────────────────────────────────
 
 test('Stichtag: Winterzeit, 00:00 Berlin ist 23:00 UTC am Vortag', () => {
@@ -200,132 +198,8 @@ test('gebuehrCentAusPaymentIntent', () => {
   assert.equal(sd.gebuehrCentAusPaymentIntent(null), null);
 });
 
-// ─── Abrechnung ──────────────────────────────────────────────────
-
-// Wortgleiche Kopie der Rechnung aus server.js vor der Umstellung (Stand 26623fa).
-// Ohne Direct-Bestellungen muss die neue Rechnung exakt dasselbe liefern.
-const PDF_SV = 0.99, PDF_BASE = 150, PDF_DOMAIN = 20;
-const altePauschale = o => Math.round(((o.total || 0) * 0.015 + 0.25) * 100) / 100;
-function alteAbrechnung(orders, mitFixkosten) {
-  const summe  = (liste, f) => Math.round(liste.reduce((s, o) => s + f(o), 0) * 100) / 100;
-  const online = orders.filter(o => o.payment === 'stripe');
-  const laden  = orders.filter(o => o.payment !== 'stripe');
-  const a = {
-    n: orders.length, nOnline: online.length, nLaden: laden.length,
-    umsatzOnline: summe(online, o => o.total || 0), umsatzLaden: summe(laden, o => o.total || 0),
-    svc: summe(orders, o => o.serviceFee || PDF_SV), stripeGeb: summe(online, altePauschale),
-    grund: mitFixkosten ? PDF_BASE : 0, domain: mitFixkosten ? PDF_DOMAIN : 0,
-  };
-  a.brutto    = a.umsatzOnline + a.umsatzLaden;
-  a.fluevate  = a.grund + a.domain + a.svc;
-  a.gebuehren = a.fluevate + a.stripeGeb;
-  a.bleibt    = a.brutto - a.gebuehren;
-  const rest  = Math.round((a.umsatzOnline - a.stripeGeb - a.fluevate) * 100) / 100;
-  a.ueberweisung = Math.max(0, rest);
-  a.offen        = Math.max(0, -rest);
-  return a;
-}
-
-// Deterministischer Zufall, damit ein Fehlschlag reproduzierbar ist
-function zufall(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
-function bestellungen(r, n, { direktAnteil = 0 } = {}) {
-  const arten = ['bar', 'stripe', 'paypal', 'karte'];
-  return Array.from({ length: n }, () => {
-    const payment = arten[Math.floor(r() * arten.length)];
-    const o = { payment, total: Math.round((5 + r() * 80) * 100) / 100 };
-    if (r() < 0.1) o.serviceFee = 0;           // 0 faellt wie bisher auf 0,99 zurueck
-    else if (r() < 0.8) o.serviceFee = 0.99;
-    if (r() < 0.05) delete o.total;
-    if (payment === 'stripe' && r() < direktAnteil) {
-      o.stripeAccount = 'acct_direkt';
-      if (r() < 0.7) o.stripeGebuehrCent = Math.round((o.total || 0) * 1.5 + 25);
-    }
-    return o;
-  });
-}
-
-test('Abrechnung ohne Direct-Bestellungen: centgenau wie bisher (500 Zufallsmonate)', () => {
-  const r = zufall(42);
-  for (let i = 0; i < 500; i++) {
-    const orders = bestellungen(r, Math.floor(r() * 120));
-    for (const fix of [true, false]) {
-      const neu = sd.berichtAbrechnung(orders, fix, FIX);
-      const alt = alteAbrechnung(orders, fix);
-      assert.equal(neu.nDirekt, 0);
-      delete neu.nDirekt;
-      assert.deepEqual(neu, alt);   // strikt: gleiche Felder, gleiche Gleitkommawerte
-    }
-  }
-});
-
-test('Abrechnung: leerer Zeitraum wie bisher', () => {
-  const neu = sd.berichtAbrechnung([], true, FIX);
-  delete neu.nDirekt;
-  assert.deepEqual(neu, alteAbrechnung([], true));
-});
-
-test('Abrechnung gemischter Monat: alte Bestellungen unveraendert, Direct getrennt', () => {
-  const r = zufall(7);
-  for (let i = 0; i < 300; i++) {
-    const orders = bestellungen(r, 1 + Math.floor(r() * 120), { direktAnteil: 0.6 });
-    const direkt = orders.filter(o => o.stripeAccount);
-    const rest   = orders.filter(o => !o.stripeAccount);
-    const a   = sd.berichtAbrechnung(orders, true, FIX);
-    const alt = alteAbrechnung(rest, true);
-    for (const k of ['n', 'nOnline', 'nLaden', 'umsatzOnline', 'umsatzLaden', 'svc', 'stripeGeb', 'grund', 'domain',
-                     'fluevate', 'gebuehren', 'ueberweisung', 'offen']) {
-      assert.equal(a[k], alt[k], k);
-    }
-    assert.equal(a.nDirekt, direkt.length);
-    if (!direkt.length) continue;
-    const cent = n => Math.round(n * 100);
-    assert.equal(cent(a.umsatzDirekt), cent(direkt.reduce((s, o) => s + (o.total || 0), 0)));
-    assert.equal(cent(a.svcDirekt), cent(direkt.reduce((s, o) => s + (o.serviceFee || 0.99), 0)));
-    const bekannt = direkt.filter(o => o.stripeGebuehrCent !== undefined);
-    assert.equal(cent(a.stripeGebDirekt), bekannt.reduce((s, o) => s + o.stripeGebuehrCent, 0));
-    assert.equal(a.nStripeGebUnbekannt, direkt.length - bekannt.length);
-    assert.equal(cent(a.brutto), cent(alt.brutto) + cent(a.umsatzDirekt));
-    assert.equal(cent(a.bleibt), cent(alt.bleibt) + cent(a.umsatzDirekt) - cent(a.stripeGebDirekt) - cent(a.svcDirekt));
-  }
-});
-
-test('Abrechnung Beispiel: ein Monat mit beiden Arten, von Hand nachgerechnet', () => {
-  const orders = [
-    { payment: 'bar',    total: 20.99, serviceFee: 0.99 },
-    { payment: 'stripe', total: 30.99, serviceFee: 0.99 },                                   // alt
-    { payment: 'stripe', total: 40.99, serviceFee: 0.99, stripeAccount: 'acct_d', stripeGebuehrCent: 86 },
-    { payment: 'stripe', total: 10.99, serviceFee: 0.99, stripeAccount: 'acct_d' },          // Gebuehr noch unbekannt
-  ];
-  const a = sd.berichtAbrechnung(orders, true, FIX);
-  // alter Teil: Bar 20,99 + Stripe 30,99; Pauschale 30,99*1,5% + 0,25 = 0,71
-  assert.equal(a.n, 2); assert.equal(a.nOnline, 1); assert.equal(a.nLaden, 1);
-  assert.equal(a.umsatzOnline, 30.99); assert.equal(a.umsatzLaden, 20.99);
-  assert.equal(a.svc, 1.98); assert.equal(a.stripeGeb, 0.71);
-  assert.equal(a.fluevate, 171.98);
-  assert.equal(a.ueberweisung, 0);
-  assert.equal(a.offen, 141.70);          // 171,98 + 0,71 - 30,99
-  // Direct-Teil
-  assert.equal(a.nDirekt, 2);
-  assert.equal(a.umsatzDirekt, 51.98);
-  assert.equal(a.svcDirekt, 1.98);
-  assert.equal(a.stripeGebDirekt, 0.86);
-  assert.equal(a.nStripeGebUnbekannt, 1);
-  assert.equal(a.verbleibtDirekt, 51.12);
-  assert.equal(a.brutto.toFixed(2), '103.96');
-  // 103,96 - 171,98 - 0,71 - 0,86 - 1,98 = -71,57
-  assert.equal(a.bleibt.toFixed(2), '-71.57');
-});
-
-test('Abrechnung: PayPal oder Bar mit stripeAccount zaehlt nicht als Direct', () => {
-  const a = sd.berichtAbrechnung([{ payment: 'bar', total: 10, stripeAccount: 'acct_x' }], false, FIX);
-  assert.equal(a.nDirekt, 0);
-  assert.equal(a.nLaden, 1);
-});
-
-test('stripePauschale wie bisher', () => {
-  assert.equal(sd.stripePauschale({ total: 30.99 }), 0.71);
-  assert.equal(sd.stripePauschale({}), 0.25);
-});
+// Die Abrechnung fuer Wochen- und Monatsbericht steht seit 01.12.2026 in abrechnung.js,
+// ihre Tests in test/abrechnung.test.js.
 
 // ─── gleichSicher ────────────────────────────────────────────────
 
