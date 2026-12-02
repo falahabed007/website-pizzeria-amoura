@@ -677,8 +677,9 @@
     <a href="account.html" class="amoura-account-btn" title="Mein Konto"><i class="fas fa-user"></i></a>
     <!-- Aktion Banner -->
     <div id="promotionBanner" style="position: fixed; right: 15px; top: 60px; z-index: 9999; background: linear-gradient(135deg,#8b1d1d,#c35a44); color: #fff; padding: 11px 15px; border-radius: 10px; font-size: 12px; font-weight: bold; text-align: center; max-width: 165px; line-height: 1.6; display: none; box-shadow: 0 4px 16px rgba(139,29,29,0.45);">
-      <div style="font-size: 10px; opacity: 0.85; margin-bottom: 3px;">Aktion</div>
-      <div style="font-size: 13px;">Pizzabrötchen mit Käse</div>
+      <!-- Texte setzt aktionsBannerFuellen() aus AKTIONS_TEXTE -->
+      <div class="aktion-label" style="font-size: 10px; opacity: 0.85; margin-bottom: 3px;"></div>
+      <div class="aktion-produkt" style="font-size: 13px;"></div>
       <div style="margin-top:5px; background:#fff; color:#8b1d1d; border-radius:5px; padding:3px 6px; font-size:12px;">GRATIS ab 25€!</div>
     </div>
   </div>
@@ -827,14 +828,16 @@
 
     <!-- ═══ AKTIONS-BANNER ═══ -->
     <div id="aktionsBanner" style="display:none; background: linear-gradient(135deg, #8b1d1d 0%, #c35a44 60%, #d4793a 100%); color: white; text-align: center; padding: 18px 20px; border-bottom: 3px solid #a02222;">
-      <div style="font-size: 11px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.85; margin-bottom: 6px;">Aktion</div>
-      <div style="font-size: 20px; font-weight: 900; line-height: 1.3;">Pizzabrötchen mit Käse <span style="background:#fff; color:#8b1d1d; border-radius:6px; padding:2px 10px; margin-left:4px;">GRATIS</span></div>
-      <div style="font-size: 13px; margin-top: 7px; opacity: 0.9;">Bei jeder Bestellung ab <strong>25 €</strong> · Pizzabrötchen mit Käse · automatisch im Warenkorb</div>
+      <!-- Texte setzt aktionsBannerFuellen() aus AKTIONS_TEXTE -->
+      <div class="aktion-label" style="font-size: 11px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.85; margin-bottom: 6px;"></div>
+      <div style="font-size: 20px; font-weight: 900; line-height: 1.3;"><span class="aktion-produkt"></span> <span style="background:#fff; color:#8b1d1d; border-radius:6px; padding:2px 10px; margin-left:4px;">GRATIS</span></div>
+      <div style="font-size: 13px; margin-top: 7px; opacity: 0.9;">Bei jeder Bestellung ab <strong>25 €</strong> · <span class="aktion-zusatz"></span> · automatisch im Warenkorb</div>
     </div>
     <script>
         // erst nach dem Laden ausführen — isPromotionActive() wird weiter unten definiert
         window.addEventListener('DOMContentLoaded', function() {
             if (typeof isPromotionActive === 'function' && isPromotionActive()) {
+                aktionsBannerFuellen(document.getElementById('aktionsBanner'));
                 document.getElementById('aktionsBanner').style.display = 'block';
             }
         });
@@ -1848,6 +1851,7 @@ function renderMobileCartOverlay() {
             <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid #f0f0f0; gap:8px;">
                 <div style="flex:1;">
                     <div style="font-size:14px; font-weight:600; color:#333; line-height:1.3;">${item.name}</div>
+                    ${gratisSorteAuswahl(item, '16px')}
                     <div style="font-size:13px; color:#8b1d1d; font-weight:bold; margin-top:3px;">${priceDisplay}</div>
                     ${item.note ? `<div style="font-size:11px;color:#999;font-style:italic;margin-top:2px;">${item.note}</div>` : ''}
                 </div>
@@ -1918,6 +1922,7 @@ function renderWarenkorb() {
                 <span style="font-weight:bold; margin-right:10px; white-space:nowrap; font-size:14px;">${priceDisplay}</span>
                 ${deleteBtn}
               </div>
+              ${gratisSorteAuswahl(item, '13px')}
               ${extrasHtml}
               ${noteHtml}
             </div>
@@ -1972,33 +1977,109 @@ function selectOption(option) {
 <script>
 let warenkorb = [];
 
-// ═══ AKTION: Pizzabrötchen mit Käse GRATIS ab 25 € (unbefristet) ═══
-// Muss mit serverPromotionActive() im Backend übereinstimmen
+// ═══ AKTION: Gratis-Artikel ab 25 € Warenwert ═══
+// Standard (unbefristet): Pizzabrötchen mit Käse.
+// Dezember 2026 (01.–31.12., Berliner Zeit): stattdessen ein 1,0L-Getränk nach Wahl.
+// Gratis-Namen müssen zeichengleich mit aktion.js im Backend sein
+// (der Server lässt die Getränke bis 01.01.2027 04:00 zu, Pizzabrötchen immer).
+const AKTION_MIN_WARENWERT  = 25;
+const AKTION_PIZZABROETCHEN = 'Pizzabrötchen mit Käse (GRATIS)';
+const AKTION_GETRAENKE = [
+  { sorte: 'Coca Cola',       name: 'Coca Cola 1 Liter (GRATIS)' },
+  { sorte: 'Coca Cola light', name: 'Coca Cola light 1 Liter (GRATIS)' },
+  { sorte: 'Fanta',           name: 'Fanta 1 Liter (GRATIS)' },
+  { sorte: 'Sprite',          name: 'Sprite 1 Liter (GRATIS)' }
+];
+// Berlin hat im Dezember Winterzeit (+01:00) – die Grenzen gelten unabhängig von der Zeitzone des Geräts
+const AKTION_DEZEMBER_START = new Date('2026-12-01T00:00:00+01:00').getTime();
+const AKTION_DEZEMBER_ENDE  = new Date('2027-01-01T00:00:00+01:00').getTime();
+const AKTIONS_TEXTE = {
+  dezember: {
+    label:   'Aktion im Dezember',
+    produkt: '1,0L Getränk nach Wahl',
+    zusatz:  AKTION_GETRAENKE.map(g => g.sorte).join(', ').replace(/, ([^,]*)$/, ' oder $1')
+  },
+  standard: {
+    label:   'Aktion',
+    produkt: 'Pizzabrötchen mit Käse',
+    zusatz:  'Pizzabrötchen mit Käse'
+  }
+};
+// Gewählte Sorte bleibt erhalten, auch wenn der Gratis-Artikel wegen der 25 € raus- und wieder reinkommt
+let gratisSorte = AKTION_GETRAENKE[0].sorte;
+
 function isPromotionActive() {
   return true;
+}
+
+function istDezemberAktion() {
+  const t = Date.now();
+  return t >= AKTION_DEZEMBER_START && t < AKTION_DEZEMBER_ENDE;
+}
+
+function aktionsBannerFuellen(banner) {
+  if (!banner) return;
+  const t = istDezemberAktion() ? AKTIONS_TEXTE.dezember : AKTIONS_TEXTE.standard;
+  banner.querySelectorAll('.aktion-label').forEach(el => { el.textContent = t.label; });
+  banner.querySelectorAll('.aktion-produkt').forEach(el => { el.textContent = t.produkt; });
+  banner.querySelectorAll('.aktion-zusatz').forEach(el => { el.textContent = t.zusatz; });
 }
 
 function showPromotionBanner() {
   const banner = document.getElementById('promotionBanner');
   if (banner && isPromotionActive()) {
+    aktionsBannerFuellen(banner);
     const header = document.getElementById('amouraHeader');
     if (header) banner.style.top = (header.offsetHeight + 5) + 'px';
     banner.style.display = 'block';
   }
 }
 
+// Der gerade gültige Gratis-Artikel (ohne id/Preis)
+function aktuellerGratisArtikel() {
+  if (istDezemberAktion()) {
+    const g = AKTION_GETRAENKE.find(x => x.sorte === gratisSorte) || AKTION_GETRAENKE[0];
+    return { name: g.name, aktion: 'getraenk', sorte: g.sorte };
+  }
+  return { name: AKTION_PIZZABROETCHEN };
+}
+
 function addFreePizzaIfNeeded() {
   // Warenwert ohne Gratis-Artikel
   const summe = warenkorb.reduce((a, b) => a + (b.isFree ? 0 : (b.preis || 0)), 0);
   const idxPromo = warenkorb.findIndex(item => item.isFree);
-  const eligible = isPromotionActive() && summe >= 25;
+  const eligible = isPromotionActive() && summe >= AKTION_MIN_WARENWERT;
 
-  if (eligible && idxPromo === -1) {
-    warenkorb.push({ id: Date.now(), name: 'Pizzabrötchen mit Käse (GRATIS)', preis: 0, basePreis: 0, isFree: true });
-  } else if (!eligible && idxPromo !== -1) {
+  if (!eligible) {
     // nicht (mehr) berechtigt (unter 25€ oder keine Aktion) → Gratisgabe entfernen
-    warenkorb.splice(idxPromo, 1);
+    if (idxPromo !== -1) warenkorb.splice(idxPromo, 1);
+    return;
   }
+  const soll = aktuellerGratisArtikel();
+  if (idxPromo === -1) {
+    warenkorb.push(Object.assign({ id: Date.now(), preis: 0, basePreis: 0, isFree: true }, soll));
+  } else if (warenkorb[idxPromo].name !== soll.name) {
+    // veralteter Gratis-Artikel (Monatswechsel bei offener Seite) oder andere Sorte → umstellen
+    warenkorb[idxPromo] = Object.assign({ id: warenkorb[idxPromo].id, preis: 0, basePreis: 0, isFree: true }, soll);
+  }
+}
+
+// Sorte des Gratis-Getränks im Warenkorb wechseln
+function gratisSorteWaehlen(sorte) {
+  if (!AKTION_GETRAENKE.some(g => g.sorte === sorte)) return;
+  gratisSorte = sorte;
+  addFreePizzaIfNeeded();
+  renderWarenkorb();
+  renderMobileCartOverlay();
+}
+
+// Auswahlfeld am Gratis-Getränk (leer bei allen anderen Artikeln)
+function gratisSorteAuswahl(item, fontSize) {
+  if (!item.isFree || item.aktion !== 'getraenk') return '';
+  const opts = AKTION_GETRAENKE.map(g =>
+    `<option value="${g.sorte}"${g.sorte === item.sorte ? ' selected' : ''}>${g.sorte} 1,0L</option>`).join('');
+  return `<div style="margin-top:4px;"><label style="font-size:12px;color:#555;">Sorte:
+      <select onchange="gratisSorteWaehlen(this.value)" style="font-size:${fontSize};padding:2px 4px;border:1px solid #ccc;border-radius:5px;background:#fff;color:#333;">${opts}</select></label></div>`;
 }
 
 // Banner beim Laden anzeigen
@@ -2111,7 +2192,7 @@ function artikelQtyChange(index, delta) {
 function artikelLoeschen(index) {
     if (warenkorb[index] && warenkorb[index].isFree) return;
     warenkorb.splice(index, 1);
-    addFreePizzaIfNeeded(); // prüft ob Summe noch ≥ 20€, sonst Gratis-Margherita entfernen
+    addFreePizzaIfNeeded(); // prüft ob Warenwert noch ≥ 25 €, sonst Gratis-Artikel entfernen
     renderWarenkorb();
 }
 
