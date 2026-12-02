@@ -402,7 +402,7 @@ app.post('/api/account/redeem-stamp', customerAuth, async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 
 app.get('/api/health', (req, res) => res.json({
-  status: 'ok', restaurant: 'Pizzeria Amoura', time: new Date(), build: 'monatsbericht-inhaber-cc-2026-10-15'
+  status: 'ok', restaurant: 'Pizzeria Amoura', time: new Date(), build: 'dezember-getraenk-2026-12-02'
 }));
 
 app.get('/api/config', (req, res) => res.json({
@@ -598,17 +598,10 @@ app.post('/api/coupon-raffle', async (req, res) => {
 const round2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const AMOURA_SERVICE_FEE = 0.99;
 
-// Namens-Marker der Gratis-Artikel – müssen mit dem Frontend übereinstimmen
-const STAMP_REWARD_NAME = 'Pizza Margherita (groß) 🎁';
-const PROMO_FREE_NAME   = 'Pizzabrötchen mit Käse (GRATIS)';
-
-// Mindestbestellwert der Aktion – muss mit addFreePizzaIfNeeded() im Frontend übereinstimmen
-const PROMO_MIN_SUBTOTAL = 25;
-
-// Aktion läuft seit 06.10.2026 unbefristet – muss mit isPromotionActive() im Frontend übereinstimmen
-function serverPromotionActive() {
-  return true;
-}
+// Gratis-Namen, Mindestbestellwert und Aktionszeitraum (Pizzabrötchen immer,
+// Dezember 2026 zusätzlich 1,0L-Getränk) stehen in aktion.js – Namen müssen
+// zeichengleich mit index.html sein.
+const { classifyFreebies } = require('./aktion');
 
 // Zwischensumme (nur bezahlte Artikel) + Gesamt serverseitig nachrechnen
 function validateOrderPricing(body) {
@@ -625,24 +618,6 @@ function validateOrderPricing(body) {
   const serviceFee  = AMOURA_SERVICE_FEE;
   const total       = round2(paidSubtotal + deliveryFee + serviceFee);
   return { paidSubtotal, deliveryFee, serviceFee, total };
-}
-
-// Gratis-Artikel klassifizieren & Basisregeln prüfen (ohne DB).
-// Wirft bei ungültiger Gratis-Gabe; sonst { hasStampReward, hasPromo }.
-function classifyFreebies(items, paidSubtotal) {
-  const free = (items || []).filter(i => Number(i.price) === 0 && (Number(i.qty) || 1) >= 1);
-  let hasStampReward = false, hasPromo = false;
-  for (const f of free) {
-    if (f.name === STAMP_REWARD_NAME || f.note === 'Gratis-Prämie (Stempelkarte)') hasStampReward = true;
-    else if (f.name === PROMO_FREE_NAME) hasPromo = true;
-    else throw new Error('Ungültiger Gratis-Artikel');
-  }
-  // Kein Stapeln: höchstens EINE Gratis-Gabe pro Bestellung
-  if (free.length > 1) throw new Error('Nur eine Gratis-Gabe pro Bestellung möglich');
-  if (hasPromo && !(serverPromotionActive() && paidSubtotal >= PROMO_MIN_SUBTOTAL)) {
-    throw new Error(`Aktion nicht erfüllt (mind. ${PROMO_MIN_SUBTOTAL} € Bestellwert während der Aktion)`);
-  }
-  return { hasStampReward, hasPromo };
 }
 
 // Stempel-Stand eines Kunden ermitteln
