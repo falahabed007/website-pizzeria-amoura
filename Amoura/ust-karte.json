@@ -162,7 +162,11 @@
   "Coca Cola light": 2.5,
   "Fanta": 2.5,
   "Sprite": 2.5,
-  "Mineralwasser": 2.5
+  "Mineralwasser": 2.5,
+  "Coca Cola 1 Liter": 4,
+  "Coca Cola light 1 Liter": 4,
+  "Fanta 1 Liter": 4,
+  "Sprite 1 Liter": 4
  },
  "milchgetraenke": {},
  "pfand": [],
@@ -173,7 +177,7 @@
  },
  "gratis": {
   "muster": "\\s*\\(GRATIS[^)]*\\)\\s*$",
-  "hinweis": "Gratis-Artikel sind bei Amoura Speisen (Pizzabrötchen mit Käse bzw. kleine Pizza Margherita ab 25 €, Pizza der früheren Stempelkarte): 0 €, ohne Einfluss auf die Aufteilung."
+  "hinweis": "Gratis-Artikel sind bei Amoura Speisen (Pizzabrötchen mit Käse bzw. kleine Pizza Margherita ab 25 €, Pizza der früheren Stempelkarte): 0 €, ohne Einfluss auf die Aufteilung. Ausnahme Dezember 2026: 1,0L-Getränk nach Wahl ab 25 € („Coca Cola 1 Liter (GRATIS)“, „Coca Cola light 1 Liter (GRATIS)“, „Fanta 1 Liter (GRATIS)“, „Sprite 1 Liter (GRATIS)“), geht mit dem Kartenpreis 4,00 € in den Schlüssel."
  },
  "extras": {
   "folgenPosition": [
