@@ -11,13 +11,13 @@ const {
 
 // Berliner Zeit im Winter = UTC+1
 const berlin = s => new Date(s + '+01:00');
-const COLA   = 'Coca Cola 1,0L (GRATIS)';
+const COLA   = 'Coca Cola 1 Liter (GRATIS)';
 const gratis = (name, qty = 1) => ({ name, price: 0, qty });
 const pizza  = { name: '14 Pizza Salami', price: 25, qty: 1 };
 
 test('Namen: genau vier Getränke, alle mit 1,0L und (GRATIS)', () => {
   assert.deepEqual(DEZEMBER_GETRAENKE, [
-    'Coca Cola 1,0L (GRATIS)', 'Coca Cola light 1,0L (GRATIS)', 'Fanta 1,0L (GRATIS)', 'Sprite 1,0L (GRATIS)',
+    'Coca Cola 1 Liter (GRATIS)', 'Coca Cola light 1 Liter (GRATIS)', 'Fanta 1 Liter (GRATIS)', 'Sprite 1 Liter (GRATIS)',
   ]);
   assert.equal(PROMO_FREE_NAME, 'Pizzabrötchen mit Käse (GRATIS)');
   assert.equal(PROMO_MIN_SUBTOTAL, 25);
@@ -50,7 +50,7 @@ test('31.12. 23:59 Berlin: Getränk gültig', () => {
 
 test('1.1. 03:59 Berlin: Getränk im Nachlauf noch gültig', () => {
   assert.equal(aktionsNameGueltig(COLA, berlin('2027-01-01T03:59:59')), true);
-  assert.doesNotThrow(() => classifyFreebies([pizza, gratis('Sprite 1,0L (GRATIS)')], 25, berlin('2027-01-01T03:59:59')));
+  assert.doesNotThrow(() => classifyFreebies([pizza, gratis('Sprite 1 Liter (GRATIS)')], 25, berlin('2027-01-01T03:59:59')));
 });
 
 test('1.1. 04:00 Berlin: Getränk abgelaufen', () => {
@@ -67,14 +67,14 @@ test('Pizzabrötchen immer gültig (vor, im und nach Dezember)', () => {
 
 test('unbekannter 0-€-Name abgelehnt', () => {
   const jetzt = berlin('2026-12-10T18:00:00');
-  for (const n of ['Coca Cola', 'Coca Cola 0,33L (GRATIS)', 'Wasser 1,0L (GRATIS)', 'coca cola 1,0L (GRATIS)', 'Coca Cola 1,0L (GRATIS) ']) {
+  for (const n of ['Coca Cola', 'Coca Cola 0,33L (GRATIS)', 'Wasser 1 Liter (GRATIS)', 'coca cola 1 Liter (GRATIS)', 'Coca Cola 1 Liter (GRATIS) ']) {
     assert.throws(() => classifyFreebies([pizza, gratis(n)], 25, jetzt), /Ungültiger Gratis-Artikel/, n);
   }
 });
 
 test('zwei Gratis-Artikel abgelehnt', () => {
   const jetzt = berlin('2026-12-10T18:00:00');
-  assert.throws(() => classifyFreebies([pizza, gratis(COLA), gratis('Fanta 1,0L (GRATIS)')], 50, jetzt), /Nur eine Gratis-Gabe/);
+  assert.throws(() => classifyFreebies([pizza, gratis(COLA), gratis('Fanta 1 Liter (GRATIS)')], 50, jetzt), /Nur eine Gratis-Gabe/);
   assert.throws(() => classifyFreebies([pizza, gratis(COLA), gratis(PROMO_FREE_NAME)], 50, jetzt), /Nur eine Gratis-Gabe/);
   assert.throws(() => classifyFreebies([pizza, gratis(COLA, 2)], 50, jetzt), /Nur eine Gratis-Gabe/);
 });

@@ -402,7 +402,7 @@ app.post('/api/account/redeem-stamp', customerAuth, async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 
 app.get('/api/health', (req, res) => res.json({
-  status: 'ok', restaurant: 'Pizzeria Amoura', time: new Date(), build: 'dezember-getraenk-2026-12-02'
+  status: 'ok', restaurant: 'Pizzeria Amoura', time: new Date(), build: 'dezember-getraenk-2026-12-02b'
 }));
 
 app.get('/api/config', (req, res) => res.json({

@@ -19,10 +19,10 @@
 const STAMP_REWARD_NAME  = 'Pizza Margherita (groß) 🎁';
 const PROMO_FREE_NAME    = 'Pizzabrötchen mit Käse (GRATIS)';
 const DEZEMBER_GETRAENKE = [
-  'Coca Cola 1,0L (GRATIS)',
-  'Coca Cola light 1,0L (GRATIS)',
-  'Fanta 1,0L (GRATIS)',
-  'Sprite 1,0L (GRATIS)',
+  'Coca Cola 1 Liter (GRATIS)',
+  'Coca Cola light 1 Liter (GRATIS)',
+  'Fanta 1 Liter (GRATIS)',
+  'Sprite 1 Liter (GRATIS)',
 ];
 
 // Mindestbestellwert der Aktion – muss mit addFreePizzaIfNeeded() im Frontend übereinstimmen
