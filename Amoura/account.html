@@ -455,7 +455,6 @@
   // Das Frontend läuft auf GitHub Pages (pizzeria-amoura.de), das Backend
   // getrennt auf Render. Deshalb absolute Backend-URL.
   const API = 'https://api.pizzeria-amoura.de';
-  init();
 
   // ── Token-Management ─────────────────────────────────────────
   const getToken  = () => localStorage.getItem('customerToken');
@@ -465,6 +464,11 @@
     'Content-Type': 'application/json',
     'Authorization': `Bearer ${getToken()}`
   });
+
+  // Erst nach den Token-Helfern: init() liest getToken() sofort. Stand der Aufruf davor,
+  // brach er an der noch nicht angelegten Konstante ab, und ein angemeldeter Gast sah bei
+  // jedem Besuch wieder die Anmeldung statt seines Kontos.
+  init();
 
   // ── Init ─────────────────────────────────────────────────────
   async function init() {
@@ -592,6 +596,11 @@
     }
   }
 
+  // Name und Anmerkung einer Position kommen aus der Bestellung (Anmerkung vom Gast getippt)
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   function renderOrders(orders) {
     if (!orders.length) {
       return `<div class="empty-state">
@@ -609,7 +618,7 @@
         </div>
         <div class="order-card-body">
           <ul class="order-items">
-            ${o.items.map(i => `<li>${i.qty}× ${i.name}${i.note ? ' <span style="color:var(--muted);font-size:12px;">(${i.note})</span>' : ''}</li>`).join('')}
+            ${o.items.map(i => `<li>${i.qty}× ${esc(i.name)}${i.note ? ` <span style="color:var(--muted);font-size:12px;">(${esc(i.note)})</span>` : ''}</li>`).join('')}
           </ul>
         </div>
         <div class="order-card-foot">

@@ -2136,16 +2136,16 @@ function speiseInWarenkorb() {
         const priceElement = document.querySelector('#pbPopup #pbTotal');
         preis = parseFloat(priceElement.innerText.replace('€', '').replace(',', '.').trim());
         document.querySelectorAll('.pb-check:checked').forEach(box => extraDetails.push({ name: box.value, price: 0 }));
-        if (pbDips.knobi > 0) extraDetails.push({ name: `${pbDips.knobi}× Knoblauch-Dip`, price: pbDips.knobi * 0.50 });
-        if (pbDips.kraeuter > 0) extraDetails.push({ name: `${pbDips.kraeuter}× Kräuter-Dip`, price: pbDips.kraeuter * 0.50 });
+        if (pbDips.knobi > 0) extraDetails.push({ name: `${pbDips.knobi}× Knoblauch-Dip`, price: pbDips.knobi * DIP_PREIS });
+        if (pbDips.kraeuter > 0) extraDetails.push({ name: `${pbDips.kraeuter}× Kräuter-Dip`, price: pbDips.kraeuter * DIP_PREIS });
     }
     else if (document.getElementById('dipPopup').style.display === 'flex') {
         activePopupId = 'dipPopup';
         name = document.getElementById('dipName').innerText;
         const priceElement = document.querySelector('#dipPopup #dipTotalDisplay');
         preis = parseFloat(priceElement.innerText.replace('€', '').replace(',', '.').trim());
-        if (dipCounts.knobi > 0) extraDetails.push({ name: `${dipCounts.knobi}× Knoblauch-Dip`, price: dipCounts.knobi * 0.50 });
-        if (dipCounts.kraeuter > 0) extraDetails.push({ name: `${dipCounts.kraeuter}× Kräuter-Dip`, price: dipCounts.kraeuter * 0.50 });
+        if (dipCounts.knobi > 0) extraDetails.push({ name: `${dipCounts.knobi}× Knoblauch-Dip`, price: dipCounts.knobi * DIP_PREIS });
+        if (dipCounts.kraeuter > 0) extraDetails.push({ name: `${dipCounts.kraeuter}× Kräuter-Dip`, price: dipCounts.kraeuter * DIP_PREIS });
     }
     else if (document.getElementById('quickPopup').style.display === 'flex') {
         activePopupId = 'quickPopup';
@@ -2527,6 +2527,21 @@ function updateSummary() {
 // ============================================================
 const BACKEND_URL = 'https://api.pizzeria-amoura.de';
 
+// Kopfzeilen einer Bestellung (bar, Stripe, PayPal). Ist der Gast im Kundenkonto
+// angemeldet, geht sein Anmeldeschlüssel mit: Der Server ordnet die Bestellung dann
+// seinem Konto zu (Verlauf, "Erneut bestellen"). Ein abgelaufener Schlüssel stört
+// nicht, der Server nimmt die Bestellung dann als Gastbestellung an. Ist der
+// Browser-Speicher gesperrt, bleibt es ebenfalls eine Gastbestellung, statt dass
+// das Absenden scheitert.
+function bestellKopf() {
+    const kopf = { 'Content-Type': 'application/json' };
+    try {
+        const t = localStorage.getItem('customerToken');
+        if (t) kopf['Authorization'] = 'Bearer ' + t;
+    } catch (e) { /* Speicher gesperrt: Gastbestellung */ }
+    return kopf;
+}
+
 // Gibt die korrekte Seiten-URL zurück – funktioniert lokal und online
 function getPageUrl() {
     const loc = window.location;
@@ -2652,11 +2667,9 @@ async function processOrder() {
             const hausnr    = currentSelection === 'delivery' ? document.getElementById('c-hausnummer').value.trim() : '';
             const cityLabel = stadtKey && AREA_CONFIG[stadtKey] ? AREA_CONFIG[stadtKey].label : '';
 
-            const _custToken = localStorage.getItem('customerToken');
             const response = await fetch(`${BACKEND_URL}${endpoint}`, {
                 method: 'POST',
-                headers: Object.assign({ 'Content-Type': 'application/json' },
-                    _custToken ? { 'Authorization': 'Bearer ' + _custToken } : {}),
+                headers: bestellKopf(),
                 body: JSON.stringify({
                     items: warenkorb.map(i => ({
                         name:  i.name,
@@ -2714,11 +2727,9 @@ async function processOrder() {
         const hausnr2   = currentSelection === 'delivery' ? document.getElementById('c-hausnummer').value.trim() : '';
         const cityLabel2 = stadtKey2 && AREA_CONFIG[stadtKey2] ? AREA_CONFIG[stadtKey2].label : '';
         const barMode = (currentSelection === 'delivery') ? 'lieferung' : 'abholung';
-        const _custTokenBar = localStorage.getItem('customerToken');
         const barResp = await fetch(BACKEND_URL + '/api/orders', {
             method: 'POST',
-            headers: Object.assign({ 'Content-Type': 'application/json' },
-                _custTokenBar ? { 'Authorization': 'Bearer ' + _custTokenBar } : {}),
+            headers: bestellKopf(),
             body: JSON.stringify({
                 items: warenkorb.map(i => ({ name: i.name, price: i.basePreis||i.preis, qty: i.qty||1, extraDetails: i.extraDetails||[], note: i.note||'' })),
                 subtotal: summeWaren, deliveryFee: fee, serviceFee: SERVICE_FEE, total: finalTotal,
@@ -3549,6 +3560,11 @@ function closeQuickPopup() {
 <script>
 let pbBasePrice = 0;
 let pbDips = { knobi: 0, kraeuter: 0 };
+// Preis je Dip (Pizzabrötchen, Pizzabrot) und Zutaten der „Pizzabrötchen nach Wunsch“
+// (max. PB_MAX_ZUTATEN inklusive). Auch „Erneut bestellen“ rechnet damit (nachbestellen.js).
+const DIP_PREIS = 0.50;
+const PB_ZUTATEN = ['Schinken', 'Salami', 'Thunfisch', 'Pilze', 'Paprika', 'Zwiebeln', 'Käse', 'Ananas', 'Spinat', 'Knoblauch'];
+const PB_MAX_ZUTATEN = 2;
 
 function openPbCustom(element) {
     const num = element.dataset.itemNum;
@@ -3561,9 +3577,8 @@ function openPbCustom(element) {
     pbDips.knobi = 0;
     pbDips.kraeuter = 0;
 
-    const list = ['Schinken', 'Salami', 'Thunfisch', 'Pilze', 'Paprika', 'Zwiebeln', 'Käse', 'Ananas', 'Spinat', 'Knoblauch'];
     let html = "";
-    list.forEach(item => {
+    PB_ZUTATEN.forEach(item => {
         html += `<div style="padding: 8px 0; border-bottom: 1px solid #eee; display: flex; align-items: center;">
             <input type="checkbox" class="pb-check" value="${item}" onchange="limitPbSelection(this)" style="margin-right:12px;">
             <span>${item}</span>
@@ -3583,7 +3598,7 @@ function changePbDip(type, delta) {
 
 function limitPbSelection(checkbox) {
     let checked = document.querySelectorAll('.pb-check:checked');
-    if (checked.length > 2) {
+    if (checked.length > PB_MAX_ZUTATEN) {
         checkbox.checked = false;
         alert("Maximal 2 Zutaten sind im Preis enthalten.");
     }
@@ -3593,7 +3608,7 @@ function updatePbDisplay() {
     document.getElementById('pb-qty-knobi').innerText = pbDips.knobi;
     document.getElementById('pb-qty-kraeuter').innerText = pbDips.kraeuter;
     
-    let total = pbBasePrice + (pbDips.knobi * 0.50) + (pbDips.kraeuter * 0.50);
+    let total = pbBasePrice + (pbDips.knobi * DIP_PREIS) + (pbDips.kraeuter * DIP_PREIS);
     document.getElementById('pbTotal').innerText = total.toFixed(2).replace('.', ',') + " €";
 }
 
@@ -3665,7 +3680,7 @@ function updateDipUI() {
     document.getElementById('qty-knobi').innerText = dipCounts.knobi;
     document.getElementById('qty-kraeuter').innerText = dipCounts.kraeuter;
     
-    let total = dipBasePrice + (dipCounts.knobi * 0.50) + (dipCounts.kraeuter * 0.50);
+    let total = dipBasePrice + (dipCounts.knobi * DIP_PREIS) + (dipCounts.kraeuter * DIP_PREIS);
     document.getElementById('dipTotalDisplay').innerText = total.toFixed(2).replace('.', ',') + " €";
 }
 
@@ -4779,6 +4794,191 @@ body.modal-open {
       orig.apply(this, arguments);
       fillCheckout();
     };
+  });
+})();
+</script>
+
+<script src="nachbestellen.js"></script>
+<script>
+// ═══ ERNEUT BESTELLEN (aus dem Kundenkonto) ═══
+// account.html legt die Positionen einer früheren Bestellung in localStorage
+// "reorderItems" und die Bestellart in "reorderMode" und springt hierher. Beides wird
+// einmal gelesen und sofort gelöscht. Die Preise kommen aus der Karte dieser Seite
+// (nachbestellen.js), nie aus der alten Bestellung; was fehlt oder ausverkauft ist,
+// fällt weg, und der Gast erfährt es. Das Gratis-Getränk der Aktion wird nicht
+// kopiert, addFreePizzaIfNeeded() rechnet es neu aus.
+(function() {
+  const EINTRAEGE = 'reorderItems', ART = 'reorderMode';
+  // Öffner der Karte → Artikelart in nachbestellen.js
+  const ARTEN = { openPizza: 'pizza', openPasta: 'pasta', openSalad: 'salat', openPbCustom: 'pb',
+                  openDipPopup: 'dip', openQuickAdd: 'fest', openPizzaPopup: 'familie' };
+
+  function lesen() {
+    let items = null, art = null;
+    try {
+      art = localStorage.getItem(ART);
+      const roh = localStorage.getItem(EINTRAEGE);
+      if (roh !== null) { try { items = JSON.parse(roh); } catch (e) { items = []; } }
+      localStorage.removeItem(EINTRAEGE);
+      localStorage.removeItem(ART);
+    } catch (e) { return null; }
+    return items === null && art === null ? null : { items: items, art: art };
+  }
+
+  async function holen(pfad) {
+    try {
+      const r = await fetch(BACKEND_URL + pfad, { cache: 'no-store' });
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
+  }
+
+  // Ausverkauft wie in applyAvailability: Name (ohne Nummer) beginnt mit einem gesperrten Namen
+  function gesperrterName(t, gesperrt) {
+    return gesperrt.some(function(d) { return d && t.indexOf(d) === 0; });
+  }
+  function ausverkauft(el, gesperrt) {
+    if (el.getAttribute('data-sold-out') === '1' || el.style.display === 'none') return true;
+    const h3 = el.querySelector('h3');
+    return gesperrterName(h3 ? h3.textContent.trim() : '', gesperrt);
+  }
+
+  function zahl(t) {
+    const m = /(\d+(?:[.,]\d{1,2})?)/.exec(t || '');
+    return m ? parseFloat(m[1].replace(',', '.')) : null;
+  }
+
+  function liste(eintraege) {
+    const l = {};
+    eintraege.forEach(function(e) { l[e.n] = e.p; });
+    return l;
+  }
+
+  // Die Karte so lesen, wie die Öffner (openPizza, openPasta, …) Namen und Preise bilden
+  function karteLesen(gesperrt) {
+    const artikel = {};
+    document.querySelectorAll('.product-item').forEach(function(el) {
+      const h3 = el.querySelector('h3');
+      const m = /^\s*(\w+)\(/.exec(el.getAttribute('onclick') || '');
+      const art = m ? ARTEN[m[1]] : null;
+      if (!h3 || !art) return;
+      // Die Nummer steht nach dem Aufbau der Karte in data-item-num; openPizzaPopup
+      // (Familienpizza, Pizzablech) setzt sie nicht vor den Namen
+      const num = art === 'familie' ? '' : (el.dataset.itemNum || '');
+      const name = ((num ? num + ' ' : '') + h3.innerText).trim();
+      const p = el.querySelector('.price');
+      const eintrag = {
+        art: art, preis: zahl(p ? p.innerText : ''), ausverkauft: ausverkauft(el, gesperrt),
+        s28: art === 'pizza' ? (el.dataset.s28 ? parseFloat(el.dataset.s28) : 2.0) : null
+      };
+      (artikel[name] = artikel[name] || []).push(eintrag);
+    });
+
+    // „Dazu noch etwas?“: Name und Preis stehen am Knopf
+    const upsell = {};
+    document.querySelectorAll('#upsellModal [onclick^="addUpsellItem("]').forEach(function(b) {
+      const m = /addUpsellItem\('([^']+)',\s*([\d.]+)/.exec(b.getAttribute('onclick'));
+      if (!m) return;
+      upsell[m[1]] = { preis: parseFloat(m[2]), ausverkauft: gesperrterName(m[1].replace(/^\d+\s*/, ''), gesperrt) };
+    });
+
+    // Pasta-Extras: Name im Label, Preis daneben (+ 1,00 €)
+    const pastaExtras = {};
+    document.querySelectorAll('#pastaExtrasBox .extra-item').forEach(function(x) {
+      const label = x.querySelector('label'), preis = x.querySelector(':scope > span');
+      if (!label || !preis) return;
+      pastaExtras[label.textContent.replace(/\+.*€/, '').trim()] = zahl(preis.textContent);
+    });
+
+    return {
+      idBasis: Date.now(),
+      artikel: artikel,
+      upsell: upsell,
+      pizzaExtras: liste(pizzaExtrasList),
+      salatExtras: liste(saladExtrasList),
+      pastaExtras: pastaExtras,
+      pbZutaten: PB_ZUTATEN, pbMax: PB_MAX_ZUTATEN, dipPreis: DIP_PREIS,
+      familie: { extras: famExtrasList.map(function(e) { return e.n; }), preis: EXTRA_PRICE_FLAT, frei: FREE_EXTRAS }
+    };
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // Kurzer Hinweis oben, bleibt bis zum Tipp auf „OK“
+  function hinweis(zeilen) {
+    const alt = document.getElementById('nachbestellen-hinweis');
+    if (alt) alt.remove();
+    const box = document.createElement('div');
+    box.id = 'nachbestellen-hinweis';
+    box.setAttribute('role', 'status');
+    box.style.cssText = [
+      'position:fixed', 'top:16px', 'left:50%', 'transform:translateX(-50%)', 'z-index:9999999',
+      'background:#fff', 'color:#333', 'border:2px solid #8b1d1d', 'border-radius:12px',
+      'padding:14px 16px', 'font:14px/1.5 Arial,sans-serif', 'width:min(440px,92vw)',
+      'box-sizing:border-box', 'box-shadow:0 6px 24px rgba(0,0,0,.35)'
+    ].join(';');
+    box.innerHTML = zeilen.map(function(z) { return '<p style="margin:0 0 8px 0;">' + z + '</p>'; }).join('')
+      + '<button type="button" style="background:#8b1d1d;color:#fff;border:0;border-radius:8px;'
+      + 'padding:8px 18px;font-weight:bold;cursor:pointer;">OK</button>';
+    box.querySelector('button').onclick = function() { box.remove(); };
+    document.body.appendChild(box);
+  }
+
+  async function uebernehmen() {
+    const g = lesen();
+    if (!g) return;
+    if (g.art === 'lieferung') selectOption('delivery');
+    else if (g.art === 'abholung') selectOption('pickup');
+    if (!Array.isArray(g.items) || !g.items.length) return;
+
+    // Geöffnet? Ausverkauft? Beides vom Server, wie beim normalen Laden der Seite
+    const antworten = await Promise.all([holen('/api/status'), holen('/api/availability')]);
+    const status = antworten[0], verfuegbar = antworten[1];
+    const modus = status ? (status.mode || (status.isOpen ? 'online' : 'geschlossen')) : 'geschlossen';
+    if (modus !== 'online') {
+      // Geschlossen nimmt die Seite keine Bestellung an (blockPopups) - also auch nichts in den Warenkorb
+      hinweis(['<b>Wir haben gerade geschlossen.</b>',
+        'Deine frühere Bestellung wurde darum nicht in den Warenkorb gelegt. Während unserer Öffnungszeiten '
+        + 'kannst du sie in deinem Kundenkonto mit „Erneut bestellen“ wieder übernehmen.']);
+      return;
+    }
+    const gesperrt = verfuegbar && Array.isArray(verfuegbar.disabled) ? verfuegbar.disabled : [];
+
+    const r = Nachbestellen.korbAusBestellung(g.items, karteLesen(gesperrt));
+    if (r.korb.length) {
+      warenkorb = Nachbestellen.zusammenfuehren(warenkorb, r.korb);
+      addFreePizzaIfNeeded();   // Aktion (Gratis-Getränk ab 25 €) selbst neu berechnen
+      renderWarenkorb();
+    }
+
+    const zeilen = [];
+    if (r.korb.length) zeilen.push('<b>Deine frühere Bestellung liegt im Warenkorb</b> (zu den heutigen Preisen).');
+    else zeilen.push('<b>Aus deiner früheren Bestellung ließ sich nichts in den Warenkorb legen.</b>');
+    if (r.fehlt.length) {
+      zeilen.push('Nicht mehr erhältlich oder ausverkauft, darum nicht im Warenkorb: ' + r.fehlt.map(esc).join(', ') + '.');
+    }
+    hinweis(zeilen);
+    if (r.korb.length && window.innerWidth <= 850 && document.getElementById('mobileCartPanel')) openMobileCartOverlay();
+  }
+
+  // Erst bei "load": Dann hat die Seite eine laufende Bestellung (Wartebildschirm) oder
+  // die Rückkehr von Stripe/PayPal schon aufgenommen. Steht dieses Fenster offen, leert
+  // sein „Schließen“ den Warenkorb (dankeSchliessen) - also erst danach übernehmen. Die
+  // Einträge bleiben bis dahin liegen, ein Neuladen verliert sie nicht.
+  window.addEventListener('load', function() {
+    try { if (localStorage.getItem(EINTRAEGE) === null && localStorage.getItem(ART) === null) return; } catch (e) { return; }
+    const fenster = document.getElementById('dankeModal');
+    if (fenster && fenster.style.display === 'flex' && typeof window.dankeSchliessen === 'function') {
+      const schliessen = window.dankeSchliessen;
+      window.dankeSchliessen = function() {
+        window.dankeSchliessen = schliessen;
+        schliessen.apply(this, arguments);
+        uebernehmen();
+      };
+      return;
+    }
+    uebernehmen();
   });
 })();
 </script>
