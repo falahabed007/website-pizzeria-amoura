@@ -1,0 +1,53 @@
+{
+  "_quelle": "Nur Werte, die im Code dieses Ordners stehen (07.12.2026): Impressum (impressum.html, LEGAL.impressum in index.html), Fuß und Bestellmails in server.js, AREA_CONFIG und SERVICE_FEE in index.html, Öffnungszeiten aus calcAutoMode() in server.js, Farben aus dem CSS von index.html. Nichts erfunden.",
+  "_hinweis": "Diese Datei wird mit der Seite über GitHub Pages ausgeliefert (deploy-amoura.yml veröffentlicht den ganzen Ordner): nur öffentliche Angaben eintragen. ustid fehlt bewusst: Im Impressum steht unter Umsatzsteuer-ID '97 203 262 413', das ist dem Aufbau nach eine Steuernummer, keine USt-IdNr. Öffnungszeiten: calcAutoMode() öffnet auch dienstags (der Kommentar dort nennt nur Mo, Mi, Do, Fr); hier steht, was der Code tut. Vor dem Livegang mit Abed klären.",
+  "name_lang": "Pizzeria Amoura",
+  "name_kurz": "Amoura",
+  "name_slug": "amoura",
+  "inhaber": "Mohamad Alkhateeb",
+  "strasse": "Oststraße 48",
+  "plz": "59269",
+  "ort": "Beckum",
+  "telefon_anzeige": "02521 / 829 06 00",
+  "telefon_href": "+4925218290600",
+  "domain": "pizzeria-amoura.de",
+  "farbe": "#8b1d1d",
+  "email": "Mohamadalkhateeb233@gmail.com",
+  "oeffnungszeiten_tage": {
+    "mo": [["11:30", "14:00"], ["17:00", "22:00"]],
+    "di": [["11:30", "14:00"], ["17:00", "22:00"]],
+    "mi": [["11:30", "14:00"], ["17:00", "22:00"]],
+    "do": [["11:30", "14:00"], ["17:00", "22:00"]],
+    "fr": [["11:30", "14:00"], ["17:00", "22:00"]],
+    "sa": [["17:00", "22:00"]],
+    "so": [["12:00", "14:00"], ["16:00", "22:00"]]
+  },
+  "lieferorte": [
+    { "ort": "Beckum", "mbw": 20, "gebuehr": 2.5 },
+    { "ort": "Roland", "mbw": 20, "gebuehr": 3 },
+    { "ort": "Vellern", "mbw": 20, "gebuehr": 3 }
+  ],
+  "servicegebuehr": 0.99,
+  "zahlungswege": ["stripe", "bar"],
+  "abholung": true,
+  "_seo": "Für seo-einsetzen.js und app-symbole.py. kueche: Hauptgruppen der Karte in index.html, die erste steht im Titel. bild: Titelbild der Seite. logo: aus dem base64-Bild im Kopf von index.html gewonnen (img/amoura-logo.png, dunkle Schrift, weiße Flächen, durchsichtiger Rand), darum palette.flaeche (weiß) als Grund der App-Symbole.",
+  "seo": {
+    "kueche": ["Pizza", "Pasta", "Aufläufe", "Salate"],
+    "bild": "img/hero.jpg",
+    "logo": "img/amoura-logo.png",
+    "symbol_grund": "flaeche"
+  },
+  "palette": {
+    "grund": "#f4ede3",
+    "flaeche": "#ffffff",
+    "flaeche_2": "#f9f5ef",
+    "rahmen": "#e4dbd0",
+    "schrift": "#333333",
+    "schrift_leise": "#666666",
+    "akzent": "#8b1d1d",
+    "akzent_2": "#a02222",
+    "auf_akzent": "#ffffff",
+    "rot": "#c0392b",
+    "gruen": "#2e7d32"
+  }
+}

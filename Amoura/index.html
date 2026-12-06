@@ -659,6 +659,15 @@
     border-radius: 50%; animation: warteSpin .7s linear infinite;
 }
 </style>
+
+<!-- OPT:STIL – Aussehen der Bausteine der Bestellseiten-Optimierung, in Farben und Formen dieser Seite -->
+<style id="opt-bausteine">
+/* Tipp im Bestätigungsfenster (app-tipp.js) */
+.app-tipp { margin: -6px 0 18px; padding: 12px 14px; border: 1px dashed #e4dbd0; border-radius: 10px; text-align: left;
+    font-size: 13px; line-height: 1.5; color: #666; }
+.app-tipp[hidden] { display: none; }
+.app-tipp strong { color: var(--amoura-red); }
+</style>
 </head>
 <body>
 
@@ -2246,6 +2255,8 @@ function toggleMobileMenu() {
             <div id="dankeOrderId" style="font-size:22px; font-weight:bold; color:#8b1d1d;"></div>
         </div>
         <div id="dankeText" style="background:#f0f9f0; border-radius:10px; padding:14px; margin-bottom:20px; color:#555; font-size:13.5px; line-height:1.6; text-align:left;"></div>
+        <!-- OPT:APP – Tipp „als Symbol auf den Startbildschirm“ (app-tipp.js), nicht wenn die Seite schon als App läuft -->
+        <p id="app-tipp" class="app-tipp" hidden></p>
         <button id="dankeCloseBtn" onclick="dankeSchliessen()"
             style="display:none; background:#8b1d1d; color:white; border:none; border-radius:10px; padding:14px 30px; font-size:15px; font-weight:bold; cursor:pointer; width:100%;">
             Alles klar, danke!
@@ -2808,6 +2819,7 @@ function zeigeWarten() {
 
 function starteWarten(daten) {
     warteDaten = daten;
+    if (window.AppTipp) AppTipp.zeigen();   // OPT:APP
     warteStart = Date.now();
     document.getElementById('dankeOrderId').textContent = daten && daten.num ? '#' + String(daten.num).replace(/^#/, '') : '–';
     document.getElementById('dankeModal').style.display = 'flex';
@@ -2859,6 +2871,7 @@ async function warteTick() {
             'Zahlung wird geprüft…', '');
     } else if (d.status === 'cancelled') {
         stoppeWarten();
+        if (window.AppTipp) AppTipp.verbergen();   // OPT:APP
         const grund = d.cancelReason ? '<br><br>Grund: <em>' + d.cancelReason + '</em>' : '';
         zeigeBestellZustand('', 'Bestellung abgelehnt',
             'Leider konnte deine Bestellung nicht angenommen werden.' + grund
@@ -4992,6 +5005,11 @@ body.modal-open {
 <script src="zaehlung.js"></script>
 <script>
   if (window.Zaehlung) Zaehlung.starten({ backend: BACKEND_URL, schluessel: 'amouraNichtZaehlen' });
+</script>
+<!-- OPT:APP – Tipp „als Symbol auf den Startbildschirm“ nach der Bestellung (Manifest und Symbole im SEO-Block) -->
+<script src="app-tipp.js"></script>
+<script>
+  if (window.AppTipp) AppTipp.starten({ ziel: 'app-tipp' });
 </script>
 </body>
 </html>
