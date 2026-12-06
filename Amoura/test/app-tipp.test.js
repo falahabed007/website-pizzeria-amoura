@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs     = require('node:fs');
 const path   = require('node:path');
 const A = require('../app-tipp');
+const G = require('../seo-einsetzen');
 
 const wurzel = path.join(__dirname, '..');
 const index  = fs.readFileSync(path.join(wurzel, 'index.html'), 'utf8');
@@ -35,6 +36,32 @@ test('App-Symbole aus dem Logo liegen in der richtigen Größe vor', () => {
   }
   assert.equal(stamm.seo.logo, 'img/amoura-logo.png');
   assert.ok(fs.existsSync(path.join(wurzel, stamm.seo.logo)));
+});
+
+test('Manifest: Name, Start mit ?von=app, eigenständig, Farben aus der Palette, Symbole vorhanden', () => {
+  const m = JSON.parse(fs.readFileSync(path.join(wurzel, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(m.name, stamm.name_lang);
+  assert.equal(m.short_name, stamm.name_kurz);
+  assert.equal(m.start_url, '/?von=app');
+  assert.equal(m.display, 'standalone');
+  assert.equal(m.theme_color, stamm.palette.akzent);
+  assert.equal(m.background_color, stamm.palette.grund);
+  const soll = { 'any 192x192': [192, 192], 'any 512x512': [512, 512], 'maskable 512x512': [512, 512] };
+  assert.deepEqual(m.icons.map(i => `${i.purpose} ${i.sizes}`).sort(), Object.keys(soll).sort());
+  for (const i of m.icons) assert.deepEqual(pngMass(i.src), soll[`${i.purpose} ${i.sizes}`], i.src);
+  assert.deepEqual(pngMass(G.SYMBOLE.apple), [180, 180]);
+  // Generator schreibt das Manifest (seo-einsetzen.js --pruefen prüft es mit)
+  const r = G.erzeugen({ stamm, html: index, dateiDa: f => fs.existsSync(path.join(wurzel, f)) });
+  assert.equal(r.manifest, fs.readFileSync(path.join(wurzel, 'manifest.webmanifest'), 'utf8'));
+});
+
+test('Kopf: Manifest, Farbe und Symbole im SEO-Block, kein Service Worker', () => {
+  const block = index.slice(index.indexOf('<!-- SEO:START'), index.indexOf(G.ENDE));
+  assert.match(block, /<link rel="manifest" href="manifest\.webmanifest">/);
+  assert.match(block, /<meta name="theme-color" content="#[0-9a-fA-F]{6}">/);
+  assert.match(block, /<link rel="apple-touch-icon" href="img\/app\/apple-touch-icon\.png">/);
+  assert.match(block, /<link rel="icon" href="img\/app\/symbol-192\.png"/);
+  assert.doesNotMatch(index, /serviceWorker/);
 });
 
 test('Tipp hängt im Bestätigungsfenster, erscheint nach dem Absenden, nicht als App', () => {

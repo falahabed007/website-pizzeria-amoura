@@ -1,0 +1,33 @@
+{
+  "name": "Pizzeria Amoura",
+  "short_name": "Amoura",
+  "description": "Pizzeria Amoura in Beckum: Pizza, Pasta, Aufläufe und Salate online bestellen. Lieferung nach Beckum, Roland und Vellern oder Abholung.",
+  "lang": "de",
+  "dir": "ltr",
+  "id": "/",
+  "start_url": "/?von=app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4ede3",
+  "theme_color": "#8b1d1d",
+  "icons": [
+    {
+      "src": "img/app/symbol-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "img/app/symbol-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "img/app/symbol-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
