@@ -111,16 +111,12 @@ app.use((req, res, next) => {
   next();
 });
 
-// ─── Statische HTML-Dateien (kein Cache) ─────────────────────────
+// ─── Keine statischen Dateien vom Server ─────────────────────────
+// Die Seite kommt von GitHub Pages (deploy-amoura.yml). Früher stand hier express.static(__dirname):
+// Das gab über die api-Adresse den ganzen Ordner heraus (server.js, Berichte, PDFs/, .md-Dateien).
+// Nichts am Server braucht eigene Dateien über HTTP (Mails ohne Bilder, Kassen-App nur /api).
+// Nicht wieder einbauen (test/kein-quelltext.test.js).
 const path = require('path');
-app.use(express.static(path.join(__dirname), {
-  etag: false,
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html')) {
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    }
-  }
-}));
 
 // ─── MongoDB ─────────────────────────────────────────────────────
 mongoose.connect(process.env.MONGODB_URI)
