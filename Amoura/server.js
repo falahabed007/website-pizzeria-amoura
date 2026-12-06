@@ -538,7 +538,7 @@ app.post('/api/coupon-raffle', async (req, res) => {
 
   <!-- Body -->
   <div style="padding:30px 30px 20px;">
-    <p style="font-size:16px;color:#333;margin:0 0 16px;">Hallo <strong>${firstName}</strong>,</p>
+    <p style="font-size:16px;color:#333;margin:0 0 16px;">Hallo <strong>${Bestellmails.h(firstName)}</strong>,</p>
     <p style="font-size:14px;color:#555;line-height:1.7;margin:0 0 20px;">
       mit dem Gutscheincode <strong style="color:#ff4b8b;font-size:16px;letter-spacing:2px;">ROLLNCONE</strong> hast du erfolgreich an unserer Kooperations-Verlosung zwischen <strong>Pizzeria Amoura</strong> und <strong>Roll N Cone</strong> teilgenommen.
     </p>
@@ -555,7 +555,7 @@ app.post('/api/coupon-raffle', async (req, res) => {
       <table style="width:100%;font-size:13px;color:#555;border-collapse:collapse;">
         <tr><td style="padding:4px 0;color:#888;">Teilnahmedatum</td><td style="text-align:right;font-weight:600;">${now}</td></tr>
         <tr><td style="padding:4px 0;color:#888;">Code</td><td style="text-align:right;font-weight:600;color:#ff4b8b;">ROLLNCONE</td></tr>
-        <tr><td style="padding:4px 0;color:#888;">E-Mail</td><td style="text-align:right;font-weight:600;">${email}</td></tr>
+        <tr><td style="padding:4px 0;color:#888;">E-Mail</td><td style="text-align:right;font-weight:600;">${Bestellmails.h(email)}</td></tr>
       </table>
     </div>
 
@@ -589,7 +589,7 @@ app.post('/api/coupon-raffle', async (req, res) => {
       subject: '🎉 Deine Teilnahme an der Roll N Cone Verlosung – Pizzeria Amoura',
       html:    customerHtml
     });
-    console.log(`🎟️ Verlosungs-Mail → ${email}`);
+    console.log(`🎟️ Verlosungs-Mail → ${Bestellmails.kurzAdresse(email)}`);
     res.json({ ok: true });
   } catch(e) {
     console.error('Coupon-Mail Fehler:', e);
@@ -1454,7 +1454,9 @@ app.get('/api/admin/finance', auth, async (req, res) => {
 // E-MAIL FUNKTIONEN
 // ═══════════════════════════════════════════════════════════════
 
-const cleanName = n => n.replace(/[A-Z0-9](,[A-Z0-9])+$/, '').trimEnd();
+// HTML der drei Mails an Gast und Laden: bestellmails.js (Angaben des Gastes maskiert)
+const Bestellmails = require('./bestellmails');
+const { cleanName } = Bestellmails;
 
 async function sendCouponRaffleEmail(order) {
   if (!order.coupon || order.coupon.toUpperCase() !== 'ROLLNCONE') return;
@@ -1485,7 +1487,7 @@ async function sendCouponRaffleEmail(order) {
     <p style="margin:4px 0 0;font-size:14px;color:#bf360c;">Deine Teilnahme an der Verlosung wurde erfolgreich registriert.</p>
   </div>
   <div style="padding:30px 30px 20px;">
-    <p style="font-size:16px;color:#333;margin:0 0 16px;">Hallo <strong>${firstName}</strong>,</p>
+    <p style="font-size:16px;color:#333;margin:0 0 16px;">Hallo <strong>${Bestellmails.h(firstName)}</strong>,</p>
     <p style="font-size:14px;color:#555;line-height:1.7;margin:0 0 20px;">
       mit deiner Bestellung bei <strong>Pizzeria Amoura</strong> und dem Code <strong style="color:#ff4b8b;font-size:16px;letter-spacing:2px;">ROLLNCONE</strong> hast du erfolgreich an unserer Kooperations-Verlosung mit <strong>Roll N Cone</strong> teilgenommen.
     </p>
@@ -1500,7 +1502,7 @@ async function sendCouponRaffleEmail(order) {
         <tr><td style="padding:4px 0;color:#888;">Teilnahmedatum</td><td style="text-align:right;font-weight:600;">${nowFormatted}</td></tr>
         <tr><td style="padding:4px 0;color:#888;">Bestellung</td><td style="text-align:right;font-weight:600;">#${order.orderNum}</td></tr>
         <tr><td style="padding:4px 0;color:#888;">Code</td><td style="text-align:right;font-weight:600;color:#ff4b8b;">ROLLNCONE</td></tr>
-        <tr><td style="padding:4px 0;color:#888;">E-Mail</td><td style="text-align:right;font-weight:600;">${email}</td></tr>
+        <tr><td style="padding:4px 0;color:#888;">E-Mail</td><td style="text-align:right;font-weight:600;">${Bestellmails.h(email)}</td></tr>
       </table>
     </div>
     <p style="font-size:13px;color:#777;line-height:1.7;margin:0 0 20px;">
@@ -1527,117 +1529,43 @@ async function sendCouponRaffleEmail(order) {
       subject: '🎉 Du nimmst an der Roll N Cone Verlosung teil! – Pizzeria Amoura',
       html
     });
-    console.log(`🎟️ Verlosungs-Mail → ${email} (Bestellung #${order.orderNum})`);
+    console.log(`🎟️ Verlosungs-Mail → ${Bestellmails.kurzAdresse(email)} (Bestellung #${order.orderNum})`);
   } catch(e) { console.error('Coupon-Mail Fehler:', e); }
 }
 
 async function sendConfirmationEmail(order, mins) {
   if (!process.env.RESEND_API_KEY || !order.customer?.email) return;
-  const m    = mins || order.prepTime || (order.mode==='lieferung'?45:20);
-  const addr = order.mode==='lieferung'
-    ? `${order.customer.street} ${order.customer.house}, ${order.customer.city}`
-    : 'Oststraße 48, 59269 Beckum';
-  const rows = (order.items||[]).map(i => {
-    const extras = (i.extraDetails||[]).map(e => `<div style="font-size:11px;color:#888;padding-left:8px">↳ ${e.name}${e.price>0?' (+'+e.price.toFixed(2).replace('.',',')+'€)':''}</div>`).join('');
-    return `<tr><td style="padding:4px 8px;vertical-align:top">${i.qty}×</td><td style="padding:4px 8px">${cleanName(i.name)}${i.note?' <em>('+i.note+')</em>':''}${extras}</td><td style="padding:4px 8px;text-align:right;vertical-align:top">${(i.price*i.qty).toFixed(2).replace('.',',')} €</td></tr>`;
-  }).join('');
   try {
     await getResend()?.emails.send({
       from: process.env.EMAIL_FROM || 'bestellungen@pizzeria-amoura.de',
       to:   order.customer.email,
       subject: `✅ Bestellung #${order.orderNum} bestätigt – Pizzeria Amoura`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto">
-        <div style="background:#8b1d1d;color:#fff;padding:22px;text-align:center">
-          <h1 style="margin:0;font-size:22px">🍕 Pizzeria Amoura</h1>
-          <p style="margin:4px 0 0;opacity:.8;font-size:13px">Oststraße 48 · 59269 Beckum</p>
-        </div>
-        <div style="padding:26px 22px">
-          <h2 style="color:#8b1d1d;margin:0 0 14px">Bestellung #${order.orderNum} bestätigt ✅</h2>
-          <p>Hallo <strong>${order.customer.first}</strong>, deine Bestellung ist in der Küche!</p>
-          <div style="background:#fff8f0;border-left:4px solid #d4a76a;padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0">
-            <p style="margin:0 0 4px;font-weight:bold">${order.mode==='lieferung'?'🛵 Lieferung':'🏃 Abholung'}</p>
-            <p style="margin:0;font-size:13px;color:#666">${addr}</p>
-            <p style="margin:4px 0 0;font-size:15px;font-weight:bold;color:#8b1d1d">⏱ Voraussichtlich ~${m} Minuten</p>
-          </div>
-          <table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">
-            <thead><tr style="border-bottom:2px solid #eee"><th align="left" style="padding:4px 8px">Menge</th><th align="left" style="padding:4px 8px">Artikel</th><th align="right" style="padding:4px 8px">Preis</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-          <div style="border-top:1px solid #eee;padding-top:10px;font-size:13px">
-            <div style="display:flex;justify-content:space-between;color:#666;margin:3px 0"><span>Zwischensumme</span><span>${(order.subtotal||0).toFixed(2).replace('.',',')} €</span></div>
-            ${order.deliveryFee>0?`<div style="display:flex;justify-content:space-between;color:#666;margin:3px 0"><span>Liefergebühr</span><span>${order.deliveryFee.toFixed(2).replace('.',',')} €</span></div>`:''}
-            <div style="display:flex;justify-content:space-between;color:#666;margin:3px 0"><span>Servicegebühr</span><span>${(order.serviceFee||0.99).toFixed(2).replace('.',',')} €</span></div>
-            <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:15px;border-top:2px solid #8b1d1d;padding-top:8px;margin-top:6px"><span>Gesamt</span><span style="color:#8b1d1d">${(order.total||0).toFixed(2).replace('.',',')} €</span></div>
-          </div>
-          <p style="font-size:13px;color:#666;margin-top:14px">
-            Zahlung: ${order.payment==='stripe'?'💳 Online (Stripe)':order.payment==='paypal'?'💙 PayPal':order.payment==='karte'?'💳 EC-Karte':'💵 Barzahlung'} ·
-            ${order.paymentStatus==='paid'?'✅ Bereits bezahlt':'💵 Bitte bereithalten'}
-          </p>
-          ${order.note?`<p style="background:#fff3ea;padding:10px;border-radius:6px;font-size:13px">📝 Anmerkung: ${order.note}</p>`:''}
-        </div>
-        <div style="background:#f7f3ee;padding:14px;text-align:center;font-size:11px;color:#999">Pizzeria Amoura · Oststraße 48 · 59269 Beckum · Tel: 02521 / 829 06 00</div>
-      </div>`
+      html: Bestellmails.bestaetigungHtml(order, mins),   // Angaben des Gastes maskiert (bestellmails.js)
     });
-    console.log(`📧 Bestätigung → ${order.customer.email}`);
+    console.log(`📧 Bestätigung → ${Bestellmails.kurzAdresse(order.customer.email)}`);
   } catch(e) { console.error('Mail Fehler:', e); }
 }
 
 async function sendRestaurantEmail(order) {
   if (!process.env.RESTAURANT_EMAIL) return;
-  const items = (order.items||[]).map(i=>{
-    const base = `${i.qty}× ${cleanName(i.name)}${i.note?' ('+i.note+')':''}`;
-    const extras = (i.extraDetails||[]).map(e=>`   ↳ ${e.name}${e.price>0?' (+'+e.price.toFixed(2)+'€)':''}`).join('\n');
-    return extras ? base+'\n'+extras : base;
-  }).join('\n');
   try {
     await getResend()?.emails.send({
       from: process.env.EMAIL_FROM||'bestellungen@pizzeria-amoura.de',
       to:   process.env.RESTAURANT_EMAIL,
       subject: `🔔 Bestellung #${order.orderNum} – ${order.mode==='lieferung'?'Lieferung':'Abholung'}`,
-      html: `<pre style="font-family:monospace;font-size:13px">BESTELLUNG #${order.orderNum} · ${order.source==='pos'?'POS':'ONLINE'}
-═══════════════════════════════
-Art:    ${order.mode==='lieferung'?'🛵 LIEFERUNG':'🏃 ABHOLUNG'}
-Kunde:  ${order.customer?.first} ${order.customer?.last}
-Tel:    ${order.customer?.phone||'–'}
-${order.mode==='lieferung'?`Adresse: ${order.customer?.street} ${order.customer?.house}, ${order.customer?.city}`:''}
-
-ARTIKEL:
-${items}
-
-Zwischensumme: ${(order.subtotal||0).toFixed(2)} €
-${order.deliveryFee?`Liefergebühr:  ${order.deliveryFee.toFixed(2)} €`:''}
-Servicegebühr: ${(order.serviceFee||0.99).toFixed(2)} €
-GESAMT:        ${(order.total||0).toFixed(2)} €
-
-Zahlung: ${order.payment==='stripe'?'KREDITKARTE':order.payment==='paypal'?'PAYPAL':order.payment==='karte'?'EC-KARTE':'BAR'} – ${order.paymentStatus==='paid'?'✅ BEZAHLT':'❌ NOCH OFFEN'}
-${order.note?`Anmerkung: ${order.note}`:''}</pre>`
+      html: Bestellmails.restaurantHtml(order),   // Angaben des Gastes maskiert (bestellmails.js)
     });
   } catch(e) { console.error('Restaurant Mail:', e); }
 }
 
 async function sendCancellationEmail(order, reason, refundStatus) {
   if (!process.env.RESEND_API_KEY || !order.customer?.email) return;
-  const isOnlineRefund = ['stripe','paypal'].includes(order.payment) && order.paymentStatus === 'refunded';
-  const refundHtml = isOnlineRefund
-    ? `<div style="background:#e8f5e9;border:1px solid #a5d6a7;border-radius:8px;padding:12px;margin:14px 0">
-        <strong style="color:#2e7d32">💸 Rückerstattung eingeleitet</strong><br>
-        <span style="font-size:13px;color:#555">Der Betrag von ${(order.total||0).toFixed(2).replace('.',',')} € wird in 5–10 Werktagen zurückgebucht.</span>
-       </div>` : '';
   try {
     await getResend()?.emails.send({
       from: process.env.EMAIL_FROM||'bestellungen@pizzeria-amoura.de',
       to:   order.customer.email,
       subject: `❌ Bestellung #${order.orderNum} storniert – Pizzeria Amoura`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto">
-        <div style="background:#8b1d1d;color:#fff;padding:22px;text-align:center"><h1 style="margin:0">🍕 Pizzeria Amoura</h1></div>
-        <div style="padding:26px 22px">
-          <h2>Bestellung #${order.orderNum} storniert</h2>
-          <p>Hallo <strong>${order.customer.first}</strong>, deine Bestellung wurde leider storniert.</p>
-          ${reason?`<div style="background:#fff3ea;border-radius:8px;padding:12px;margin:14px 0"><strong>Grund:</strong> ${reason}</div>`:''}
-          ${refundHtml}
-          <p>Bei Fragen: <strong>02521 / 829 06 00</strong></p>
-        </div>
-      </div>`
+      html: Bestellmails.stornoHtml(order, reason),   // Gast und Grund maskiert (bestellmails.js)
     });
   } catch(e) { console.error('Storno Mail:', e); }
 }
