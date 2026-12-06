@@ -178,6 +178,9 @@ const orderSchema = new mongoose.Schema({
                  default: () => crypto.randomBytes(9).toString('base64url') },
   stampRewardPending:  { type: Boolean, default: false },
   stampRewardConsumed: { type: Boolean, default: false },
+  // OPT:WERBUNG – Häkchen „Angebote per E-Mail“: Wortlaut-Version (werbung.js), sonst leer.
+  // Setzt nur der Server aus dem Rumpf (werbungDienst.versionAus).
+  werbung:     String,
 }, { timestamps: true });
 
 const Order = mongoose.model('Order', orderSchema);
@@ -404,6 +407,13 @@ require('./zaehlung-server')(app, { express, mongoose, auth, Order });
 // OPT:BELIEBT – GET /api/beliebt: Namen der meistbestellten Gerichte, ohne Zahlen (beliebt-server.js).
 // Amoura hat keine menu.json: die Karte liest beliebt-server.js aus index.html.
 require('./beliebt-server')(app, { Order, karteHtmlDatei: path.join(__dirname, 'index.html') });
+
+// Adresse der Bestellseite (GitHub Pages) für Links in Mails und auf den Seiten nach dem Klick
+const FRONTEND = process.env.FRONTEND_URL || 'https://pizzeria-amoura.de';
+
+// OPT:WERBUNG – Angebote per E-Mail mit Bestätigungs-Mail (werbung-server.js):
+// GET/POST /api/werbung/bestaetigen, GET/POST /api/werbung/abmelden; nachBestellung(order) unten
+const werbungDienst = require('./werbung-server')(app, { express, mongoose, getResend, FRONTEND });
 
 // ═══════════════════════════════════════════════════════════════
 // PUBLIC ROUTES
@@ -702,8 +712,10 @@ app.post('/api/orders', async (req, res) => {
       ...auswahl.felder, orderNum, userId,
       subtotal: pricing.paidSubtotal, deliveryFee: pricing.deliveryFee,
       serviceFee: pricing.serviceFee, total: pricing.total,
+      werbung: werbungDienst.versionAus(req.body),   // OPT:WERBUNG – nur bekannte Version, sonst leer
     });
     await order.save();
+    werbungDienst.nachBestellung(order);   // OPT:WERBUNG – Bestätigungs-Mail, ohne await, wirft nie
     await sendCouponRaffleEmail(order);
 
     // Stempel-Stand für eingeloggte Kunden mitliefern (für Hinweis im Danke-Fenster)
@@ -900,7 +912,8 @@ app.post('/api/create-stripe-checkout', async (req, res) => {
       payment: 'stripe', paymentStatus: 'pending',
       stripeSessionId: session.id, status: 'awaiting_payment', statusToken,
       ...(direktKonto ? { stripeAccount: direktKonto } : {}),
-      stampRewardPending: !!free.hasStampReward
+      stampRewardPending: !!free.hasStampReward,
+      werbung: werbungDienst.versionAus(req.body),   // OPT:WERBUNG – Mail erst nach der Zahlung
     });
     await order.save();
     res.json({ url: session.url, orderNum });
@@ -940,6 +953,7 @@ app.post('/api/stripe-webhook', async (req, res) => {
       if (order) {
         console.log(`💳 Bezahlt: #${order.orderNum} → wartet auf Bestätigung`);
         stripeGebuehrNachlesen(order);   // ohne await, nur Direct-Bestellungen
+        werbungDienst.nachBestellung(order);   // OPT:WERBUNG – ohne await, wirft nie
         await sendCouponRaffleEmail(order);
         await consumeStampRewardOnce(order);
       }
@@ -979,6 +993,7 @@ app.post('/api/verify-payment', async (req, res) => {
       await order.save();
       console.log(`✅ Zahlung verifiziert (Fallback): #${order.orderNum}`);
       stripeGebuehrNachlesen(order);   // ohne await, nur Direct-Bestellungen
+      werbungDienst.nachBestellung(order);   // OPT:WERBUNG – ohne await, wirft nie
       await sendCouponRaffleEmail(order);
       await consumeStampRewardOnce(order);
     }
@@ -1051,7 +1066,8 @@ app.post('/api/create-paypal-order', async (req, res) => {
       coupon: req.body.coupon || null,
       payment: 'paypal', paymentStatus: 'pending',
       paypalOrderId: ppOrder.id, status: 'awaiting_payment', statusToken,
-      stampRewardPending: !!free.hasStampReward
+      stampRewardPending: !!free.hasStampReward,
+      werbung: werbungDienst.versionAus(req.body),   // OPT:WERBUNG – Mail erst nach der Zahlung
     });
     await order.save();
     res.json({ url: approve?.href, orderNum });
@@ -1086,6 +1102,7 @@ app.post('/api/paypal-capture', async (req, res) => {
       if (captureId) order.paypalCaptureId = captureId;
       await order.save();
       console.log(`✅ PayPal-Zahlung verifiziert: #${order.orderNum}`);
+      werbungDienst.nachBestellung(order);   // OPT:WERBUNG – ohne await, wirft nie
       await sendCouponRaffleEmail(order);
       await consumeStampRewardOnce(order);
     }
@@ -1127,6 +1144,7 @@ app.post('/api/paypal-webhook', async (req, res) => {
         if (captureId) order.paypalCaptureId = captureId;
         await order.save();
         console.log(`💳 Bezahlt (PayPal): #${order.orderNum} → wartet auf Bestätigung`);
+        werbungDienst.nachBestellung(order);   // OPT:WERBUNG – ohne await, wirft nie
         await sendCouponRaffleEmail(order);
         await consumeStampRewardOnce(order);
       }
@@ -1154,6 +1172,7 @@ app.post('/api/admin/recover-stripe-orders', auth, async (_req, res) => {
           recovered.push(order.orderNum);
           console.log(`🔁 Nachträglich eingebucht: #${order.orderNum}`);
           stripeGebuehrNachlesen(order);   // ohne await, nur Direct-Bestellungen
+          werbungDienst.nachBestellung(order);   // OPT:WERBUNG – ohne await, wirft nie
           await consumeStampRewardOnce(order);
         }
       } catch(e) {
@@ -1684,6 +1703,7 @@ cron.schedule('*/5 * * * *', async () => {
         geholt.push(nachgeholt);
         console.error(`🚨 Wachhund: #${order.orderNum} war bezahlt und unsichtbar - jetzt auf pending`);
         stripeGebuehrNachlesen(nachgeholt);   // ohne await, nur Direct-Bestellungen
+        werbungDienst.nachBestellung(nachgeholt);   // OPT:WERBUNG – ohne await, wirft nie
         // Wie Webhook und verify-payment: eine eingeloeste Stempelpraemie verbuchen.
         await consumeStampRewardOnce(nachgeholt);
       } catch (e) {
