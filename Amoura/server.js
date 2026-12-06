@@ -401,6 +401,10 @@ app.post('/api/account/redeem-stamp', customerAuth, async (req, res) => {
 // POST /api/zaehlen (Tagessummen) und GET /api/admin/besucher (Auswertung)
 require('./zaehlung-server')(app, { express, mongoose, auth, Order });
 
+// OPT:BELIEBT – GET /api/beliebt: Namen der meistbestellten Gerichte, ohne Zahlen (beliebt-server.js).
+// Amoura hat keine menu.json: die Karte liest beliebt-server.js aus index.html.
+require('./beliebt-server')(app, { Order, karteHtmlDatei: path.join(__dirname, 'index.html') });
+
 // ═══════════════════════════════════════════════════════════════
 // PUBLIC ROUTES
 // ═══════════════════════════════════════════════════════════════

@@ -788,6 +788,29 @@
     font-weight: bold; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .merken-loeschen[hidden] { display: none; }
 .merken-weg { display: inline-block; margin: 6px 0 0 26px; font-size: 13px; color: #2e7d32; }
+/* „Beliebt“ vor der ersten Kategorie (beliebt.js), Karten im Stil der Produktkarten, am Handy wischbar */
+.beliebt { margin: 0 0 8px; min-width: 0; }
+.beliebt[hidden] { display: none; }
+.beliebt-titel { color: #3d1a08; border-bottom: 2px solid #e4dbd0; padding-bottom: 12px; margin: 10px 0 16px; font-size: 1.4rem; font-weight: 700; }
+.beliebt-reihe { display: flex; gap: 12px; margin: 0; padding: 2px 2px 10px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.beliebt-reihe li { flex: 0 0 auto; width: min(240px, 72vw); scroll-snap-align: start; }
+.beliebt-karte { display: flex; flex-direction: column; gap: 6px; width: 100%; height: 100%; min-height: 130px; padding: 13px 14px; box-sizing: border-box;
+    border: 1px solid #e4dbd0; border-radius: 12px; background: #fff; color: #1c1008; text-align: left; font: inherit; cursor: pointer;
+    transition: box-shadow 0.2s, transform 0.15s; }
+.beliebt-karte:hover { box-shadow: 0 8px 28px rgba(0,0,0,0.13); transform: translateY(-3px); }
+.beliebt-kat { color: var(--amoura-terrakotta); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.beliebt-kat:empty { display: none; }
+.beliebt-kopf { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.beliebt-nr { flex: none; font-size: 0.72rem; font-weight: 700; color: #fff; background: var(--amoura-red); border-radius: 4px; padding: 1px 6px; line-height: 1.6; }
+.beliebt-nr:empty { display: none; }
+.beliebt-name { min-width: 0; font-size: 0.95rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.beliebt-desc { color: #7a6a5a; font-size: 0.8rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.beliebt-desc:empty { display: none; }
+.beliebt-fuss { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 6px; }
+.beliebt-preis { font-weight: 700; font-size: 1rem; color: var(--amoura-red); white-space: nowrap; }
+.beliebt-plus { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--amoura-red); color: #fff;
+    font-size: 20px; font-weight: bold; line-height: 1; }
 /* Formular: Pflicht-Hinweis, Meldung am Feld, Zahlart-Kacheln (formular.js) */
 .pflicht-hinweis { margin: 18px 0 10px; font-size: 12px; color: #666; }
 #checkoutModal .feld-fehler { border-color: #c0392b !important; box-shadow: 0 0 0 1px #c0392b; }
@@ -1023,6 +1046,8 @@
 
     <!-- OPT:VOR-KARTE – Bausteine über der Karte, gefüllt per Skript (merken.js); leer bleiben sie unsichtbar -->
     <div id="wie-letztes-mal" class="wie-letztes-mal" role="region" aria-label="Wie letztes Mal" hidden></div>
+    <!-- OPT:BELIEBT – meistbestellte Gerichte (beliebt.js); ohne Daten bleibt der Abschnitt weg -->
+    <section id="beliebt" class="beliebt" aria-label="Beliebt" hidden></section>
 
     <div class="menu-section" style="width: 100%;">
 
@@ -5223,6 +5248,11 @@ body.modal-open {
     bevorzugt: function() { return window.Merken && Merken.gemerkteZahlart ? Merken.gemerkteZahlart() : ''; },
     angetippt: function() { if (window.Merken && Merken.zahlartAngefasst) Merken.zahlartAngefasst(); }
   });
+</script>
+<!-- OPT:BELIEBT – meistbestellte Gerichte vor der ersten Kategorie -->
+<script src="beliebt.js"></script>
+<script>
+  if (window.Beliebt) Beliebt.starten({ backend: BACKEND_URL, abschnitt: 'beliebt' });
 </script>
 </body>
 </html>
