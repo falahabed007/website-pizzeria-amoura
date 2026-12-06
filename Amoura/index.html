@@ -2173,6 +2173,7 @@ function speiseInWarenkorb() {
         const existing = warenkorb.find(i => i.name === name && (i.extraDetails||[]).map(e=>e.name).join(',') === extrasKey && (i.note||'') === itemNote && !i.isFree);
         if (existing) { existing.qty = (existing.qty||1) + 1; existing.preis = preis * existing.qty; }
         else warenkorb.push({ id: Date.now(), name: name, preis: preis, basePreis: preis, qty: 1, extraDetails: extraDetails, note: itemNote });
+        if (window.Zaehlung) Zaehlung.ereignis('warenkorb');   // OPT:ZAEHLUNG
         addFreePizzaIfNeeded();
         renderWarenkorb();
         document.getElementById(activePopupId).style.display = 'none';
@@ -2470,6 +2471,7 @@ function openCheckoutModal() {
         addressFields.style.display = 'block';
     }
     updateSummary();
+    if (window.Zaehlung) Zaehlung.ereignis('formular');   // OPT:ZAEHLUNG
 }
 
 function closeCheckoutModal() {
@@ -4950,6 +4952,7 @@ body.modal-open {
       warenkorb = Nachbestellen.zusammenfuehren(warenkorb, r.korb);
       addFreePizzaIfNeeded();   // Aktion (Gratis-Getränk ab 25 €) selbst neu berechnen
       renderWarenkorb();
+      if (window.Zaehlung) Zaehlung.ereignis('warenkorb');   // OPT:ZAEHLUNG
     }
 
     const zeilen = [];
@@ -4983,5 +4986,12 @@ body.modal-open {
 })();
 </script>
 
+<!-- OPT:ANSCHLUSS – Bausteine der Bestellseiten-Optimierung (je eigene Datei, hier nur angeschlossen).
+     Die Adresse des Servers steht bei Amoura in BACKEND_URL (weiter oben), nicht in config.js. -->
+<!-- OPT:ZAEHLUNG – Besucher zählen ohne Cookies, nur Tagessummen am eigenen Server -->
+<script src="zaehlung.js"></script>
+<script>
+  if (window.Zaehlung) Zaehlung.starten({ backend: BACKEND_URL, schluessel: 'amouraNichtZaehlen' });
+</script>
 </body>
 </html>
