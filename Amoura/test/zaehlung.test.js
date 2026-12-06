@@ -183,3 +183,22 @@ test('Anschlussstellen: Seite meldet drei Ereignisse, liest nichts über das Ger
   const srv = fs.readFileSync(path.join(wurzel, 'zaehlung-server.js'), 'utf8');
   assert.doesNotMatch(srv, /req\.ip|x-forwarded-for|console\.log/i);
 });
+
+test('Datenschutz an allen drei Stellen: Knopf „nicht zählen“, Speicherschlüssel, Angebote per E-Mail', () => {
+  const lies = f => fs.readFileSync(path.join(wurzel, f), 'utf8');
+  for (const [datei, html] of [['index.html', index], ['datenschutz.html', lies('datenschutz.html')], ['account.html', lies('account.html')]]) {
+    assert.match(html, /<button type=["']button["'] data-zaehlung-schalter=["']{2}[^>]*>Besuche von diesem Gerät nicht zählen<\\?\/button>/, datei);
+    assert.match(html, /<script src="zaehlung\.js"><\/script>/, datei);
+    if (datei !== 'index.html') assert.match(html, /Zaehlung\.schalterStarten\(\{ schluessel: 'amouraNichtZaehlen' \}\)/, datei);
+    assert.match(html, /„Global Privacy Control“ oder „Do Not Track“/, datei);
+    // Abschnitt „Speicherung im Browser“ nennt alle Einträge, die Seite und Kundenkonto speichern
+    for (const k of ['customerToken', 'amouraGuestCustomer', 'amouraWartendeBestellung', 'reorderItems', 'reorderMode',
+      'amouraGemerkt', 'amouraGemerktOffen', 'amouraNichtZaehlen']) assert.ok(html.includes(`„${k}“`), `${datei}: ${k}`);
+    // Abschnitt, auf den der Link am Häkchen „Angebote per E-Mail“ springt (werbung.js)
+    assert.match(html, /<h[34][^>]*>Angebote per E-Mail<\\?\/h[34]>/, datei);
+    assert.match(html, /„Angebote und Aktionen von Pizzeria Amoura per E-Mail erhalten“/, datei);
+    assert.match(html, /mailto:Mohamadalkhateeb233@gmail\.com/, datei);
+    assert.match(html, /eigene Ergänzung, nicht eRecht24: Speicherung im Browser, Besucherzählung, Angebote per E-Mail/, datei);
+  }
+  assert.deepEqual(Z.TEXT_SCHALTER, { aus: 'Besuche von diesem Gerät nicht zählen', an: 'Besuche von diesem Gerät wieder zählen' });
+});
