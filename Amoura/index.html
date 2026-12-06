@@ -788,6 +788,22 @@
     font-weight: bold; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .merken-loeschen[hidden] { display: none; }
 .merken-weg { display: inline-block; margin: 6px 0 0 26px; font-size: 13px; color: #2e7d32; }
+/* Formular: Pflicht-Hinweis, Meldung am Feld, Zahlart-Kacheln (formular.js) */
+.pflicht-hinweis { margin: 18px 0 10px; font-size: 12px; color: #666; }
+#checkoutModal .feld-fehler { border-color: #c0392b !important; box-shadow: 0 0 0 1px #c0392b; }
+.feld-meldung { margin: -4px 0 10px; font-size: 12.5px; font-weight: bold; line-height: 1.4; color: #c0392b; }
+#checkoutModal select.zahlart-wahrheit { display: none !important; }
+.zahlart-kacheln { display: grid; gap: 8px; margin: 0 0 10px; }
+.zahlart-kacheln[hidden] { display: none; }
+.zahlart-kachel { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; box-sizing: border-box;
+    border: 1px solid #ddd; border-radius: 10px; background: #fff; cursor: pointer; }
+.zahlart-kachel:hover { background: #fff8f0; }
+.zahlart-kachel.gewaehlt { border-color: #8b1d1d; background: #fff5f5; box-shadow: inset 0 0 0 1px #8b1d1d; }
+.zahlart-kachel input { flex: none; width: 19px; height: 19px; margin: 0; accent-color: #8b1d1d; cursor: pointer; }
+.zahlart-kachel:focus-within { outline: 3px solid #d4a76a; outline-offset: 2px; }
+.zahlart-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.zahlart-text strong { font-size: 14.5px; color: #333; }
+.zahlart-text small { font-size: 12px; color: #666; }
 /* Tipp im Bestätigungsfenster (app-tipp.js) */
 .app-tipp { margin: -6px 0 18px; padding: 12px 14px; border: 1px dashed #e4dbd0; border-radius: 10px; text-align: left;
     font-size: 13px; line-height: 1.5; color: #666; }
@@ -2441,19 +2457,21 @@ function toggleMobileMenu() {
 
         <div id="checkout-customer-banner" style="display:none; background:#fff8e1; border:1px solid #f9a825; border-radius:8px; padding:8px 12px; margin-bottom:12px; font-size:13px; color:#5d4037;"></div>
 
-        <div style="display:flex; gap:10px; margin: 20px 0 10px 0;">
-            <input type="text" id="c-vorname" placeholder="Vorname" style="width:50%; padding:12px; border:1px solid #ddd; border-radius:8px;">
-            <input type="text" id="c-nachname" placeholder="Nachname" style="width:50%; padding:12px; border:1px solid #ddd; border-radius:8px;">
+        <!-- OPT:FORMULAR – Felder mit name/autocomplete/inputmode/enterkeyhint, Pflicht mit * (formular.js prüft am Feld) -->
+        <p class="pflicht-hinweis">Felder mit * brauchen wir für deine Bestellung.</p>
+        <div style="display:flex; gap:10px; margin: 0 0 10px 0;">
+            <input type="text" id="c-vorname" name="vorname" placeholder="Vorname *" aria-label="Vorname" required aria-required="true" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" style="width:50%; padding:12px; border:1px solid #ddd; border-radius:8px;">
+            <input type="text" id="c-nachname" name="nachname" placeholder="Nachname *" aria-label="Nachname" required aria-required="true" autocomplete="family-name" autocapitalize="words" enterkeyhint="next" style="width:50%; padding:12px; border:1px solid #ddd; border-radius:8px;">
         </div>
-        <input type="tel" id="c-telefon" placeholder="Telefonnummer *" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
-        <input type="email" id="c-email" placeholder="E-Mail (für Bestellbestätigung)" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
+        <input type="tel" id="c-telefon" name="telefon" placeholder="Telefonnummer *" aria-label="Telefonnummer" required aria-required="true" autocomplete="tel" inputmode="tel" enterkeyhint="next" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
+        <input type="email" id="c-email" name="email" placeholder="E-Mail * (für die Bestellbestätigung)" aria-label="E-Mail für die Bestellbestätigung" required aria-required="true" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
         
         <div id="address-fields">
-            <input type="text" id="c-strasse" placeholder="Straße" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing: border-box;">
-            <input type="text" id="c-hausnummer" placeholder="Hausnummer" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing: border-box;">
+            <input type="text" id="c-strasse" name="strasse" placeholder="Straße *" aria-label="Straße" required aria-required="true" autocomplete="address-line1" autocapitalize="words" enterkeyhint="next" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing: border-box;">
+            <input type="text" id="c-hausnummer" name="hausnummer" placeholder="Hausnummer *" aria-label="Hausnummer" required aria-required="true" autocomplete="off" inputmode="text" enterkeyhint="next" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing: border-box;">
             
             <div style="margin-bottom:5px; font-size:12px; color:#666;">Liefergebiet wählen:</div>
-            <select id="c-stadt" onchange="updateSummary()" style="width:100%; padding:12px; margin-bottom:20px; border:1px solid #ddd; border-radius:8px; background:white; cursor:pointer;">
+            <select id="c-stadt" name="ort" autocomplete="address-level2" aria-label="Liefergebiet" onchange="updateSummary()" style="width:100%; padding:12px; margin-bottom:20px; border:1px solid #ddd; border-radius:8px; background:white; cursor:pointer;">
                 <option value="beckum">Beckum (MBW: 20,00€ | Gebühr: 2,50€)</option>
                 <option value="roland">Roland (MBW: 20,00€ | Gebühr: 3,00€)</option>
                 <option value="vellern">Vellern (MBW: 20,00€ | Gebühr: 3,00€)</option>
@@ -2461,10 +2479,14 @@ function toggleMobileMenu() {
         </div>
         
         <div style="font-weight:bold; font-size:14px; margin-bottom:5px;">Zahlungsmethode:</div>
-        <select id="c-zahlung" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; background: #fff; cursor:pointer;" onchange="togglePaymentLogos()">
+        <select id="c-zahlung" name="zahlung" aria-label="Zahlungsmethode" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; background: #fff; cursor:pointer;" onchange="togglePaymentLogos()">
             <option value="stripe">Online bezahlen (Stripe)</option>
             <option value="bar">Barzahlung bei Übergabe</option>
         </select>
+
+        <!-- OPT:FORMULAR – Zahlart als Kacheln (formular.js). Das Auswahlfeld darüber bleibt das
+             versteckte Wahrheitsfeld, das alle bisherigen Stellen lesen. -->
+        <div id="zahlart-kacheln" class="zahlart-kacheln" role="radiogroup" aria-label="Zahlungsmethode" hidden></div>
 
         <!-- Akzeptierte Zahlungsmethoden (immer sichtbar) -->
         <div id="paymentLogos" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:16px;padding:8px 10px;background:#f9f9f9;border-radius:8px;border:1px solid #eee;">
@@ -2490,7 +2512,7 @@ function toggleMobileMenu() {
           <div id="coupon-msg" style="display:none;margin-top:8px;padding:10px 12px;border-radius:8px;font-size:13px;font-weight:600;"></div>
         </div>
 
-        <textarea id="c-notiz" placeholder="Anmerkungen zur Bestellung (z.B. Nr. 53 ohne Spinat)" maxlength="300" style="width:100%; padding:12px; margin-bottom:14px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box; font-family:inherit; font-size:14px; resize:vertical; min-height:70px;"></textarea>
+        <textarea id="c-notiz" name="anmerkung" autocomplete="off" enterkeyhint="enter" placeholder="Anmerkungen zur Bestellung (z.B. Nr. 53 ohne Spinat)" maxlength="300" style="width:100%; padding:12px; margin-bottom:14px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box; font-family:inherit; font-size:14px; resize:vertical; min-height:70px;"></textarea>
 
         <div id="final-summary" style="background:#f9f9f9;padding:14px;border-radius:10px;margin-bottom:14px;font-size:13px;line-height:1.8;border:1px dashed #ddd;"></div>
 
@@ -2542,6 +2564,7 @@ function toggleMobileMenu() {
 <script>
 function togglePaymentLogos() {
   // Logo-Leiste (Karten + PayPal) ist immer sichtbar – kein Umschalten nötig.
+  if (window.Formular && Formular.abgleichen) Formular.abgleichen();   // OPT:FORMULAR – Kacheln nachziehen
 }
 
 function updateBestellBtn() {
@@ -2744,6 +2767,10 @@ async function processOrder() {
     const email = document.getElementById('c-email').value.trim();
     const zahlung = document.getElementById('c-zahlung').value;
     const notiz = document.getElementById('c-notiz').value.trim();
+
+    // OPT:FORMULAR – Pflichtangaben mit Meldung direkt am Feld (formular.js). Die alten
+    // Prüfungen darunter bleiben als Rückfall, falls formular.js nicht geladen ist.
+    if (window.Formular && !Formular.pruefenUndZeigen(currentSelection === 'delivery' ? 'lieferung' : 'abholung')) return;
 
     if (!vorname || !nachname) {
         alert("Bitte gib Vor- und Nachnamen ein.");
@@ -5185,6 +5212,17 @@ body.modal-open {
       };
     });
   }
+</script>
+<!-- OPT:FORMULAR – Pflichtfelder am Feld prüfen, Zahlart als Kacheln -->
+<script src="formular.js"></script>
+<script>
+  if (window.Formular) Formular.starten({
+    felder: { vorname: 'c-vorname', nachname: 'c-nachname', telefon: 'c-telefon', email: 'c-email',
+              strasse: 'c-strasse', hausnummer: 'c-hausnummer' },
+    zahlung: 'c-zahlung', kacheln: 'zahlart-kacheln',
+    bevorzugt: function() { return window.Merken && Merken.gemerkteZahlart ? Merken.gemerkteZahlart() : ''; },
+    angetippt: function() { if (window.Merken && Merken.zahlartAngefasst) Merken.zahlartAngefasst(); }
+  });
 </script>
 </body>
 </html>
