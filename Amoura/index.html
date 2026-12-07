@@ -1129,6 +1129,27 @@ body .seiten-fuss p a[href*="fluevate"] { color: #2c6a53 !important; }
     body.korb-voll .mobile-cart-btn { display: flex !important; }
     body.korb-voll .seiten-fuss { padding-bottom: 96px !important; }
 }
+/* ── Handy: Bilder ganz zeigen (Inhaber 07.12.2026: „Die Bilder müssen auf dem Handy ganz zu sehen sein.“) ──
+   Titelbild in voller Breite im eigenen Seitenverhältnis (2240 × 1267), ohne Verlauf darüber;
+   Kopf (Logo, Konto, Warenkorb) darüber, Titel und Aktions-Hinweis darunter.
+   Kategorie-Banner im Seitenverhältnis ihrer Datei, Bild ganz (contain) statt Streifen (cover). */
+@media (max-width: 720px) {
+    body .hero { height: auto; display: flex; flex-direction: column; align-items: stretch; }
+    body .amoura-header { order: -1; position: static; }   /* Aktions-Hinweis richtet sich dann nach .hero */
+    .hero-bild { position: relative; z-index: auto; inset: auto; width: 100%; aspect-ratio: 2240 / 1267; }
+    .hero-bild img { object-fit: contain; object-position: center; }
+    .hero-bild::after { content: none; }
+    .ki-marke { right: 10px; bottom: 10px; }
+    body .amoura-logo { height: 100%; }
+    .hero-text { position: static; transform: none; max-width: none; padding: 18px 20px 22px; }
+    .hero-titel { font-size: clamp(40px, 11.5vw, 76px); }
+    body #promotionBanner { top: auto !important; bottom: 22px; right: 12px !important; transform: none; max-width: 136px !important; }
+    /* Hinweis sichtbar (showPromotionBanner): Titel und Adresse lassen rechts Platz für ihn */
+    .hero:has(#promotionBanner[style*="display: block"]) :is(.hero-titel, .hero-adresse) { margin-right: 176px; }
+    .category-title.mit-banner::after { align-self: center; width: min(100%, 560px); height: auto; aspect-ratio: 1 / 1;
+        background-size: auto, contain; background-position: right bottom, center; }
+    #pizza.mit-banner::after { aspect-ratio: 896 / 620; }   /* alle übrigen Banner-Dateien sind quadratisch */
+}
 @media (prefers-reduced-motion: reduce) { body .mobile-menu-panel, body .search-bar-wrap { transition: none; } }
 </style>
 </head>
