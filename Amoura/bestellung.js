@@ -31,6 +31,8 @@ const GESPERRTE_FELDER = [
   // Betrag rechnet die Route selbst (validateOrderPricing). 'coupon' läuft
   // bewusst weiter durch: die Bestellseite schickt ihn (ROLLNCONE-Verlosung).
   'total', 'discount',
+  // OPT:ZAEHLUNG – Herkunft: setzt nur der Server nach der Prüfung (zaehlung-server.js)
+  'herkunft',
 ];
 
 /**
