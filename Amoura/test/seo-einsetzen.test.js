@@ -119,10 +119,9 @@ test('Repo: index.html, robots.txt, sitemap.xml und manifest.webmanifest sind au
   // Amoura ist live: keine noindex-Zeile, Sitemap in robots.txt
   assert.doesNotMatch(index, /name="robots"[^>]*noindex/);
   assert.match(fs.readFileSync(path.join(wurzel, 'robots.txt'), 'utf8'), /Sitemap: https:\/\/pizzeria-amoura\.de\/sitemap\.xml/);
-  // Pages veröffentlicht den ganzen Ordner Amoura/ (deploy-amoura.yml): die Dateien müssen nur dort liegen
-  const yml = fs.readFileSync(path.join(wurzel, '.github', 'workflows', 'deploy-amoura.yml'), 'utf8');
-  assert.match(yml, /path: '\.\/Amoura'/);
-  for (const f of ['robots.txt', 'sitemap.xml', 'manifest.webmanifest']) assert.ok(fs.existsSync(path.join(wurzel, f)), f);
+  // Pages veröffentlicht nur die Erlaubt-Liste (deploy-amoura.yml im Wurzelordner, test/pages.test.js)
+  const yml = fs.readFileSync(path.join(wurzel, '..', '.github', 'workflows', 'deploy-amoura.yml'), 'utf8');
+  for (const f of ['robots.txt', 'sitemap.xml', 'manifest.webmanifest']) assert.match(yml, new RegExp(`\\b${f.replace('.', '\\.')}\\b`), f);
   // Öffnungszeiten wie calcAutoMode() in server.js (dort auch dienstags offen)
   assert.deepEqual(ld.openingHoursSpecification.map(o => [o.dayOfWeek.join(','), o.opens, o.closes]), [
     ['Monday,Tuesday,Wednesday,Thursday,Friday', '11:30', '14:00'],

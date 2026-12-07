@@ -29,10 +29,29 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      # Nur veröffentlichen, was die vier Seiten im Browser laden. Servercode, package.json,
+      # Tests, Skripte, stammdaten.json, PDFs/ (Berichte), Menü/ und die .md-Dateien bleiben
+      # draußen. Lädt eine Seite eine neue Datei, gehört sie hier dazu (Amoura/test/pages.test.js
+      # prüft das). Fehlt eine Datei, bricht cp den Lauf ab.
+      - name: Seite zusammenstellen (Erlaubt-Liste)
+        run: |
+          set -euo pipefail
+          mkdir _site
+          cd Amoura
+          for f in index.html account.html impressum.html datenschutz.html CNAME \
+                   nachbestellen.js zaehlung.js merken.js formular.js beliebt.js app-tipp.js werbung.js \
+                   manifest.webmanifest robots.txt sitemap.xml; do
+            cp "$f" ../_site/
+          done
+          for d in img fonts vendor; do
+            cp -R "$d" ../_site/
+          done
+          find ../_site -type f | sort
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './Amoura'
+          path: '_site'
 
       - name: Deploy to GitHub Pages
         id: deployment
