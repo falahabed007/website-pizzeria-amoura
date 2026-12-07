@@ -40,7 +40,7 @@ jobs:
           cd Amoura
           for f in index.html account.html impressum.html datenschutz.html CNAME \
                    nachbestellen.js zaehlung.js merken.js formular.js beliebt.js app-tipp.js werbung.js \
-                   manifest.webmanifest robots.txt sitemap.xml; do
+                   manifest.webmanifest google4c576adfd93aed56.html robots.txt sitemap.xml; do
             cp "$f" ../_site/
           done
           for d in img fonts vendor; do

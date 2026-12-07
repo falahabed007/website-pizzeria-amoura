@@ -47,8 +47,8 @@
 //               GET /api/admin/besucher; Feld herkunft im Order-Schema (nie nach außen,
 //               ZS.herkunftVerbergen) und ZS.herkunftFuerBestellung(req) in allen drei
 //               Bestellwegen (bar, Stripe, PayPal).
-//   Pages       Amoura veröffentlicht den ganzen Ordner Amoura/ (deploy-amoura.yml), also auch
-//               zaehlung-server.js; nichts davon ist geheim.
+//   Pages       Amoura veröffentlicht nur die Erlaubt-Liste (_site in deploy-amoura.yml);
+//               zaehlung.js steht darauf, zaehlung-server.js nicht.
 (function (wurzel) {
   'use strict';
 

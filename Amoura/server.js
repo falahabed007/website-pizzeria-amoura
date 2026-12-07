@@ -1640,7 +1640,7 @@ function calcAutoMode() {
     return (session1 || session2) ? 'online' : 'geschlossen';
   }
 
-  // Mo, Mi, Do, Fr: 11:30–14:00 & 17:00–22:00
+  // Mo–Fr (auch dienstags, kein Ruhetag): 11:30–14:00 & 17:00–22:00
   const session1 = mins >= 11*60+30 && mins < 14*60;
   const session2 = mins >= 17*60    && mins < 22*60;
   return (session1 || session2) ? 'online' : 'geschlossen';
