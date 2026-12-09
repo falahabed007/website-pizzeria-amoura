@@ -39,7 +39,7 @@ jobs:
           mkdir _site
           cd Amoura
           for f in index.html account.html impressum.html datenschutz.html CNAME \
-                   nachbestellen.js zaehlung.js merken.js formular.js beliebt.js app-tipp.js werbung.js \
+                   nachbestellen.js zaehlung.js merken.js formular.js beliebt.js app-tipp.js werbung.js zurueck.js \
                    manifest.webmanifest google4c576adfd93aed56.html robots.txt sitemap.xml; do
             cp "$f" ../_site/
           done

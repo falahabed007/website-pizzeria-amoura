@@ -5603,6 +5603,11 @@ body.modal-open {
 <script>
   if (window.Werbung) Werbung.starten({ feld: 'werbung-feld', haken: 'c-werbung', text: 'c-werbung-text', info: 'c-werbung-info' });
 </script>
+<!-- OPT:ZURUECK – „Zurück“ schließt das oberste Fenster (Warenkorb, Kasse, Auswahl), die Seite bleibt offen -->
+<script src="zurueck.js"></script>
+<script>
+  if (window.Zurueck) Zurueck.starten();
+</script>
 <!-- ═══ DESIGN Dezember 2026: nur Anzeige ═══ -->
 <script>
 /* KORB-ANZEIGE: Zahl und Summe im Kopf und in der Kategorie-Leiste spiegeln, was renderWarenkorb
